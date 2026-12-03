@@ -226,6 +226,39 @@ void main() {
     },
   );
 
+  test(
+    'a failed microphone retry clears the prior success immediately',
+    () async {
+      when(
+        () => repository.evaluateAudio(
+          rawAudioBytes: recording,
+          targetWord: word,
+        ),
+      ).thenAnswer(
+        (_) async => assessment(AssessmentErrorType.correct, passed: true),
+      );
+      await cubit.startListening();
+      await cubit.stopListeningAndEvaluate();
+
+      final startup = Completer<void>();
+      when(() => recorder.startRecording()).thenAnswer((_) => startup.future);
+      final retry = cubit.startListening();
+      // Recording entry yields while stopping any coordinated playback.
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.status, GameStatus.preparingRecording);
+      expect(cubit.state.lastAssessment, isNull);
+      expect(cubit.state.canChooseWord, isFalse);
+      await cubit.playYasserAudioPrompt();
+      verifyNever(() => player.play(any()));
+
+      startup.completeError(StateError('Microphone unavailable'));
+      await retry;
+      expect(cubit.state.status, GameStatus.error);
+      expect(cubit.state.lastAssessment, isNull);
+      expect(cubit.state.totalStarsEarned, 3);
+    },
+  );
+
   test('uncertain audio gets a retry hint without rewards', () async {
     when(
       () =>
