@@ -1,3 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../features/authentication/data/repos/firebase_auth_repo.dart';
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +23,6 @@ import '../../core/storage/secure_storage_service.dart';
 import '../../core/storage/shared_prefs_service.dart';
 import '../../features/ai_lab/cubits/ai_lab_cubit.dart';
 import '../../features/authentication/data/repos/auth_repo.dart';
-import '../../features/authentication/data/sources/auth_local_data_source.dart';
 import '../../features/authentication/presentation/cubits/auth_cubit.dart';
 import '../../features/home/data/child_progress_service.dart';
 import '../../features/onboarding/data/repos/onboarding_repo.dart';
@@ -56,23 +59,47 @@ Future<void> setupServiceLocator() async {
   sl.registerLazySingleton<ApiClient>(() => ApiClient(sl()));
 
   // Data Sources & Repositories
-  sl.registerLazySingleton<AuthLocalDataSource>(
-    () => AuthLocalDataSourceImpl(sl(), sl()),
+  final session = AccountSession();
+  sl.registerSingleton<AccountSession>(session);
+  final ready = Firebase.apps.isNotEmpty;
+  sl.registerLazySingleton<AuthRepo>(
+    () => FirebaseAuthRepo(
+      ready ? FirebaseAuth.instance : null,
+      ready ? FirebaseFirestore.instance : null,
+      session,
+    ),
   );
-  sl.registerLazySingleton<AuthRepo>(() => MockAuthRepo(sl()));
+  session.onAccountChanged = () async {
+    await sl.resetLazySingleton<ChildWorldCubit>(
+      disposingFunction: (c) => c.close(),
+    );
+    await sl.resetLazySingleton<ChildWorldRepository>();
+    await sl.resetLazySingleton<ChildProgressService>(
+      disposingFunction: (c) => c.dispose(),
+    );
+    await sl.resetLazySingleton<SpecialistCubit>(
+      disposingFunction: (c) => c.close(),
+    );
+    await sl.resetLazySingleton<SpecialistRepository>();
+  };
   sl.registerLazySingleton<OnboardingLocalDataSource>(
     () => OnboardingLocalDataSourceImpl(sl()),
   );
   sl.registerLazySingleton<OnboardingRepo>(() => OnboardingRepo(sl()));
   sl.registerLazySingleton<ChildProgressService>(
-    () => ChildProgressService(sl()),
+    () =>
+        ChildProgressService(sl(), accountId: session.user?.id ?? 'signed-out'),
   );
   sl.registerLazySingleton<ChildWorldRepository>(
-    () => ChildWorldRepository(sl()),
+    () =>
+        ChildWorldRepository(sl(), accountId: session.user?.id ?? 'signed-out'),
   );
   sl.registerLazySingleton<ChildWorldCubit>(() => ChildWorldCubit(sl()));
   sl.registerLazySingleton<SpecialistRepository>(
-    () => SpecialistLocalRepository(sl()),
+    () => SpecialistLocalRepository(
+      sl(),
+      accountId: session.user?.id ?? 'signed-out',
+    ),
   );
 
   // AI & Speech Subsystem

@@ -1,3 +1,5 @@
+import '../../features/authentication/data/repos/firebase_auth_repo.dart';
+import 'auth_route_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -60,6 +62,9 @@ abstract final class AppRouter {
   static final GoRouter router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.splash,
+    refreshListenable: sl<AccountSession>(),
+    redirect: (context, state) =>
+        authRedirect(state.uri, sl<AccountSession>().user),
     routes: [
       GoRoute(
         path: AppRoutes.splash,

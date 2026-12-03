@@ -162,7 +162,7 @@ class _RegisterViewState extends State<RegisterView> {
       };
     }
     return switch (_selectedRole) {
-      UserRole.specialist => 'حساب مهني لإدارة الحالات وجلسات النطق',
+      UserRole.specialist => 'طلب حساب مهني؛ الصلاحيات بعد اعتماد الإدارة',
       UserRole.parent => 'حساب أسري لمشاركة طفلك التقدم اليومي',
       UserRole.child => 'سعيد بلقائك! اختر دورك واكتب اسمك الجميل',
     };
@@ -264,6 +264,9 @@ class _RegisterViewState extends State<RegisterView> {
                           setState(() => _selectedRole = UserRole.specialist),
                     ),
 
+                    const Text(
+                      'اختيار الدور لا يمنح صلاحيات إدارية أو وصولًا للحالات. اعتماد الأخصائي يتم بواسطة الإدارة.',
+                    ),
                     SizedBox(height: 18.h),
 
                     YasserTextField(
@@ -374,7 +377,7 @@ class _RegisterViewState extends State<RegisterView> {
 
                     PrimaryButton(
                       label: _selectedRole == UserRole.specialist
-                          ? 'إنشاء حساب الأخصائي'
+                          ? 'إنشاء حساب وطلب اعتماد أخصائي'
                           : 'انضم إلى مغامرة لقاء',
                       icon: const Icon(
                         Icons.check_circle_outline_rounded,

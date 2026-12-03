@@ -56,3 +56,9 @@ app.*.map.json
 **/*.local.wav
 *.tmp.jsonl
 /D_YasserML_mirror/
+
+# Local Firebase tooling and test artifacts
+**/node_modules/
+*-debug.log
+*-debug.*.log
+.firebase/

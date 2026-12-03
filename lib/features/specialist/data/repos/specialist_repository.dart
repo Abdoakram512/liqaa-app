@@ -40,15 +40,19 @@ abstract class SpecialistRepository {
 }
 
 class SpecialistLocalRepository implements SpecialistRepository {
-  static const String _casesKey = 'yasser_specialist_cases_v1';
-  static const String _sessionsKey = 'yasser_specialist_sessions_v1';
-  static const String _attemptsKey = 'yasser_specialist_attempts_v1';
-  static const String _notesKey = 'yasser_specialist_notes_v1';
-  static const String _assignmentsKey = 'yasser_specialist_assignments_v2';
+  String get _casesKey => _scope('yasser_specialist_cases_v1');
+  String get _sessionsKey => _scope('yasser_specialist_sessions_v1');
+  String get _attemptsKey => _scope('yasser_specialist_attempts_v1');
+  String get _notesKey => _scope('yasser_specialist_notes_v1');
+  String get _assignmentsKey => _scope('yasser_specialist_assignments_v2');
 
   final SharedPreferences _prefs;
+  final String? accountId;
+  String _scope(String key) => accountId == null
+      ? key
+      : 'account_${Uri.encodeComponent(accountId!)}_$key';
 
-  SpecialistLocalRepository(this._prefs);
+  SpecialistLocalRepository(this._prefs, {this.accountId});
 
   List<T> _readList<T>(
     String key,

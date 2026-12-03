@@ -7,14 +7,18 @@ import 'models/world_models.dart';
 /// Offline multi-profile persistence repository for Yasser's Personalized World.
 /// Strictly isolates profiles, custom gardens, discovered words, and outcomes per [ChildProfile.id].
 class ChildWorldRepository {
-  static const String _profilesKey = 'yasser_world_profiles_v2';
-  static const String _activeProfileKey = 'yasser_active_profile_id_v2';
-  static String _stateKey(String profileId) =>
-      'yasser_world_state_v2_$profileId';
+  String get _profilesKey => _scope('yasser_world_profiles_v2');
+  String get _activeProfileKey => _scope('yasser_active_profile_id_v2');
+  String _stateKey(String profileId) =>
+      _scope('yasser_world_state_v2_$profileId');
 
   final SharedPreferences _prefs;
+  final String? accountId;
+  String _scope(String key) => accountId == null
+      ? key
+      : 'account_${Uri.encodeComponent(accountId!)}_$key';
 
-  ChildWorldRepository(this._prefs);
+  ChildWorldRepository(this._prefs, {this.accountId});
 
   List<ChildProfile> loadProfiles() {
     final raw = _prefs.getString(_profilesKey);

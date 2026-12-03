@@ -44,11 +44,15 @@ class ChildProgressSnapshot {
 }
 
 class ChildProgressService extends ChangeNotifier {
-  static const String _storageKey = 'yasser_child_progress_v1';
+  String get _storageKey => _scope('yasser_child_progress_v1');
   final SharedPreferences _prefs;
+  final String? accountId;
+  String _scope(String key) => accountId == null
+      ? key
+      : 'account_${Uri.encodeComponent(accountId!)}_$key';
   ChildProgressSnapshot _snapshot = const ChildProgressSnapshot();
 
-  ChildProgressService(this._prefs) {
+  ChildProgressService(this._prefs, {this.accountId}) {
     _load();
   }
 

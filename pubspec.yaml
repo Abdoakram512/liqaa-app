@@ -47,6 +47,9 @@ dependencies:
   sherpa_onnx: ^2.0.3
   rive: 0.14.11
   ffi: ^2.2.0
+  firebase_core: 4.4.0
+  firebase_auth: 6.1.4
+  cloud_firestore: 6.1.2
 
 dependency_overrides:
   permission_handler_android: 13.0.1

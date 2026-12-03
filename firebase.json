@@ -1,0 +1,40 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "liqaa-app-49f38",
+          "appId": "1:792940379732:android:3aba7a102dfa43ea55f7c1",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "liqaa-app-49f38",
+          "configurations": {
+            "android": "1:792940379732:android:3aba7a102dfa43ea55f7c1",
+            "ios": "1:792940379732:ios:afc1436de0ceb39855f7c1"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9297
+    },
+    "firestore": {
+      "port": 8287
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}

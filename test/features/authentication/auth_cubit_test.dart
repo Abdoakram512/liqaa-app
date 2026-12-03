@@ -143,12 +143,12 @@ void main() {
     );
 
     blocTest<AuthCubit, AuthState>(
-      'emits [AuthLoading, AuthOtpSent] on password reset request',
+      'emits email reset confirmation on password reset request',
       build: () => cubit,
       act: (c) => c.sendPasswordReset('user@test.com'),
       expect: () => [
         const AuthLoading(operation: 'reset_request'),
-        const AuthOtpSent(email: 'user@test.com'),
+        isA<AuthPasswordResetSuccess>(),
       ],
     );
 

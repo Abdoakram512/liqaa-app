@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "792940379732",
+    "project_id": "liqaa-app-49f38",
+    "storage_bucket": "liqaa-app-49f38.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:792940379732:android:3aba7a102dfa43ea55f7c1",
+        "android_client_info": {
+          "package_name": "com.example.liqaa_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQ1mojFoN5e1yo6_wNNTIrClBvFujHXZE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

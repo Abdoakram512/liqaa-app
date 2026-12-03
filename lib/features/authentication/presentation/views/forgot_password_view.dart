@@ -56,11 +56,10 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
   Widget build(BuildContext context) {
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
-        if (state is AuthOtpSent) {
+        if (state is AuthPasswordResetSuccess) {
           _yasserController.wave();
-          context.push(
-            '${AppRoutes.otpVerification}?email=${Uri.encodeComponent(state.email)}',
-          );
+          showYasserSnackBar(context, message: state.message);
+          context.go(AppRoutes.login);
         } else if (state is AuthFailure) {
           _yasserController.reactToValidation(false);
           showYasserSnackBar(
@@ -78,7 +77,7 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
             title: 'استعادة الحساب',
             speechTitle: 'ولا يهمك! هنساعدك تسترجع حسابك فوراً',
             speechSubtitle:
-                'أدخل بريدك الإلكتروني لإرسال رمز التحقق المكون من 4 أرقام',
+                'أدخل بريدك الإلكتروني لإرسال رابط استعادة كلمة المرور',
             yasserController: _yasserController,
             heroTag: 'yasser_forgot_character',
             formChild: Form(
@@ -102,7 +101,7 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                   ),
                   SizedBox(height: 20.h),
                   PrimaryButton(
-                    label: 'إرسال رمز التحقق',
+                    label: 'إرسال رابط الاستعادة',
                     icon: const Icon(Icons.send_rounded, color: Colors.white),
                     isLoading: isLoading,
                     onPressed: isLoading ? null : _submit,

@@ -90,7 +90,12 @@ class AuthCubit extends Cubit<AuthState> {
     final result = await _authRepo.sendPasswordReset(email: email);
     if (isClosed) return;
     if (result.isSuccess) {
-      emit(AuthOtpSent(email: email));
+      emit(
+        const AuthPasswordResetSuccess(
+          message:
+              'إذا كان البريد مسجلًا، ستصلك رسالة برابط استعادة كلمة المرور.',
+        ),
+      );
     } else {
       emit(AuthFailure(message: result.error ?? 'تعذر إرسال رمز الاستعادة'));
     }
