@@ -33,6 +33,7 @@ enum YasserAnimationState {
   waiting,
   listening,
   talking,
+  walking,
 
   // Gaze & Attention
   lookingLeft,

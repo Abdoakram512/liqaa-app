@@ -143,11 +143,17 @@ void main() {
           // Toggle Accessible List Mode on WorldMapView
           await tester.tap(find.text('قائمة'));
           await tester.pump(const Duration(milliseconds: 250));
-          expect(find.text('حديقة الأصوات'), findsWidgets);
+          expect(find.text('تعرف الكلمة وتمييز الأصوات'), findsWidgets);
+          await tester.dragUntilVisible(
+            find.text('الوعي الفونيمي'),
+            find.byType(ListView).first,
+            const Offset(0, -200),
+          );
+          expect(find.text('الوعي الفونيمي'), findsWidgets);
           await tester.dragUntilVisible(
             find.text('قلعة الأبطال'),
-            find.byType(ListView),
-            const Offset(0, -200),
+            find.byType(ListView).last,
+            const Offset(180, 0),
           );
           expect(find.text('قلعة الأبطال'), findsWidgets);
           expect(tester.takeException(), isNull);
@@ -274,6 +280,8 @@ void main() {
           find.byType(CustomScrollView),
           const Offset(0, -300),
         );
+        await tester.ensureVisible(find.text('تعيين مغامرة مخصصة للطفل'));
+        await tester.pump(const Duration(milliseconds: 150));
         expect(find.text('تخصيص مسار المغامرة (الأخصائي)'), findsOneWidget);
 
         await tester.tap(find.text('تعيين مغامرة مخصصة للطفل'));

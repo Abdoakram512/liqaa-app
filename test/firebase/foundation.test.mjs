@@ -318,3 +318,125 @@ test('assessment records preserve owner isolation, immutability, and separate hi
       chronological_age: {years: -1, months: 0, days: 0},
     })));
 });
+
+const sampleApplication = (uid, status = 'pending', overrides = {}) => ({
+  uid,
+  name: 'د. منى طارق',
+  email: `${uid}@example.invalid`,
+  organization: 'مركز أمل للنطق',
+  specialty: 'تخاطب وتربية خاصة',
+  phone: '01012345678',
+  license_number: 'LIC-2040',
+  notes: 'خبرة 6 سنوات',
+  status,
+  rejection_reason: null,
+  submitted_at: status === 'pending' ? serverTimestamp() : null,
+  reviewed_at: null,
+  reviewed_by: null,
+  created_at: serverTimestamp(),
+  updated_at: serverTimestamp(),
+  ...overrides,
+});
+
+test('specialist applications enforce create/resubmit rules, self-approval denial, and admin review read access', async () => {
+  const applicant = env.authenticatedContext('appUser1', {}).firestore();
+  const otherUser = env.authenticatedContext('otherUser', {}).firestore();
+  const admin = env.authenticatedContext('adminUser', {role: 'admin'}).firestore();
+
+  const appRef = doc(applicant, 'specialist_applications/appUser1');
+
+  // Cannot self-approve or spoof review metadata
+  await assertFails(setDoc(appRef, sampleApplication('appUser1', 'approved')));
+  await assertFails(setDoc(appRef, sampleApplication('appUser1', 'pending', {reviewed_by: 'adminUser'})));
+
+  // Create incomplete draft then submit as pending
+  await assertSucceeds(setDoc(appRef, sampleApplication('appUser1', 'incomplete')));
+  await assertSucceeds(updateDoc(appRef, {
+    status: 'pending',
+    submitted_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  }));
+
+  // While pending, applicant cannot modify or tamper with review state, and still cannot access clinical cases
+  await assertFails(updateDoc(appRef, {name: 'Modified while pending', updated_at: serverTimestamp()}));
+  await assertFails(getDocs(collection(applicant, 'specialists/appUser1/cases')));
+
+  // Other users cannot read or list applications
+  await assertFails(getDoc(doc(otherUser, 'specialist_applications/appUser1')));
+  await assertFails(getDocs(collection(otherUser, 'specialist_applications')));
+
+  // Admin can read and list applications + profiles, and read/list specialist_invitations, but clients cannot write invitations
+  await assertSucceeds(getDoc(doc(admin, 'specialist_applications/appUser1')));
+  const allApps = await assertSucceeds(getDocs(collection(admin, 'specialist_applications')));
+  assert.ok(allApps.docs.length >= 1);
+
+  await assertFails(setDoc(doc(applicant, 'specialist_invitations/inv1'), {id: 'inv1'}));
+  await assertFails(setDoc(doc(admin, 'specialist_invitations/inv1'), {id: 'inv1'}));
+  await assertSucceeds(getDocs(collection(admin, 'specialist_invitations')));
+  await assertFails(getDocs(collection(applicant, 'specialist_invitations')));
+
+  // When admin marks rejected (via server/Admin SDK), applicant can resubmit; once approved, applicant cannot edit
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'specialist_applications/rejectedUser'), {
+      ...sampleApplication('rejectedUser', 'pending'),
+      status: 'rejected',
+      rejection_reason: 'بيانات الترخيص غير مكتملة',
+    });
+    await setDoc(doc(ctx.firestore(), 'specialist_applications/approvedUser'), {
+      ...sampleApplication('approvedUser', 'pending'),
+      status: 'approved',
+    });
+  });
+
+  const rejectedCtx = env.authenticatedContext('rejectedUser', {}).firestore();
+  await assertSucceeds(updateDoc(doc(rejectedCtx, 'specialist_applications/rejectedUser'), {
+    license_number: 'LIC-9988',
+    status: 'pending',
+    rejection_reason: null,
+    submitted_at: serverTimestamp(),
+    reviewed_at: null,
+    reviewed_by: null,
+    updated_at: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(rejectedCtx, 'specialist_applications/rejectedUser'), {
+    created_at: new Date('2020-01-01T00:00:00Z'),
+    updated_at: serverTimestamp(),
+  }));
+
+  const approvedCtx = env.authenticatedContext('approvedUser', {role: 'specialist'}).firestore();
+  await assertFails(updateDoc(doc(approvedCtx, 'specialist_applications/approvedUser'), {
+    status: 'incomplete',
+    updated_at: serverTimestamp(),
+  }));
+});
+
+test('assessment checkpoints and manual chronological age fields validate in Firestore', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+  await assertSucceeds(setDoc(doc(specA, 'specialists/specA/cases/case_cp'), sampleCase('specA', 'case_cp')));
+
+  const assessRef = doc(specA, 'specialists/specA/cases/case_cp/assessments/assess_cp_1');
+  await assertSucceeds(setDoc(assessRef, sampleAssessment('specA', 'case_cp', 'assess_cp_1', {
+    age_manually_edited: true,
+    chronological_age: {years: 6, months: 3, days: 12},
+    content_version: 'subscale1_v1',
+    completion_status: 'inProgress',
+    familiarization_completed: true,
+    training_completed: true,
+    current_item_index: 4,
+    item_responses: [
+      {
+        item_id: 's1_d1_01',
+        dimension_id: 'd1',
+        is_training: false,
+        examiner_score: 1,
+        is_technical_retry: false,
+        updated_at: '2026-12-03T12:00:00Z',
+      },
+    ],
+  })));
+
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_cp/assessments/assess_cp_bad'),
+    sampleAssessment('specA', 'case_cp', 'assess_cp_bad', {
+      completion_status: 'fabricated_state',
+    })));
+});

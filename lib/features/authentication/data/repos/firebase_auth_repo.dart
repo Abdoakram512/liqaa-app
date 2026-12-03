@@ -58,6 +58,21 @@ class FirebaseAuthRepo implements AuthRepo {
     }
   }
 
+  UserRole _parseClaimRole(dynamic claim) => switch (claim) {
+    'admin' => UserRole.admin,
+    'specialist' => UserRole.specialist,
+    'parent' => UserRole.parent,
+    _ => UserRole.child,
+  };
+
+  UserRole? _parseRequestedRole(dynamic raw) => switch (raw) {
+    'specialist' => UserRole.specialist,
+    'parent' => UserRole.parent,
+    'admin' => UserRole.admin,
+    'child' => UserRole.child,
+    _ => null,
+  };
+
   Future<UserModel> _profile(User user, int generation) async {
     // Server-only profile reads fail closed rather than authorize from disk cache.
     final token = await user.getIdTokenResult(true);
@@ -67,18 +82,42 @@ class FirebaseAuthRepo implements AuthRepo {
         .get(const GetOptions(source: Source.server));
     final data = document.data();
     if (data == null) throw StateError('Missing profile');
-    final claim = token.claims?['role'];
-    final role = switch (claim) {
-      'specialist' => UserRole.specialist,
-      'parent' => UserRole.parent,
-      _ => UserRole.child,
-    };
+    final role = _parseClaimRole(token.claims?['role']);
+    final requestedRole = _parseRequestedRole(data['requestedRole']);
+
+    SpecialistApplicationStatus? applicationStatus;
+    if (requestedRole == UserRole.specialist) {
+      if (role == UserRole.specialist) {
+        applicationStatus = SpecialistApplicationStatus.approved;
+      } else {
+        try {
+          final appDoc = await firestore!
+              .collection('specialist_applications')
+              .doc(user.uid)
+              .get(const GetOptions(source: Source.server));
+          final rawStatus = appDoc.data()?['status'] as String?;
+          if (rawStatus != null) {
+            applicationStatus = SpecialistApplicationStatus.values.firstWhere(
+              (s) => s.name == rawStatus,
+              orElse: () => SpecialistApplicationStatus.incomplete,
+            );
+          } else {
+            applicationStatus = SpecialistApplicationStatus.incomplete;
+          }
+        } catch (_) {
+          // Best-effort status lookup; claim-based authorization stays isolated.
+        }
+      }
+    }
+
     final profile = UserModel(
       id: user.uid,
       email: user.email ?? '',
       name: data['name'] as String,
       organization: data['organization'] as String?,
       role: role,
+      requestedRole: requestedRole,
+      applicationStatus: applicationStatus,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
     );
     if (generation != _generation || auth!.currentUser?.uid != user.uid) {
@@ -168,6 +207,16 @@ class FirebaseAuthRepo implements AuthRepo {
     final result = await _run(() => _profile(user, generation));
     if (!result.isSuccess) await logout();
     return result.data;
+  }
+
+  @override
+  Future<AuthResult<UserModel>> refreshSession() async {
+    final user = auth?.currentUser;
+    if (auth == null || firestore == null || user == null) {
+      return const AuthResult.failure(unavailable);
+    }
+    final generation = _generation;
+    return _run(() => _profile(user, generation));
   }
 
   @override

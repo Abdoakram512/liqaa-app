@@ -72,7 +72,7 @@ class SileroVadEngine {
     this.speechThreshold =
         0.35, // Tuned for child speech onset & soft consonants
     this.minSpeechDurationMs =
-        80, // Preserve monosyllabic Arabic words & isolated phonemes
+        80, // Preserve monosyllabic Arabic words & word-level Silero boundaries
     this.speechSilencePaddingMs = 200,
     this.preRollMs = 150,
     this.postRollMs = 200,
@@ -353,6 +353,96 @@ class SileroVadEngine {
       samples,
       sampleRate: sampleRate,
       energyEnv: energyEnv,
+    );
+  }
+
+  /// Preserves brief isolated phonemes or consonant bursts (>= [minBurstMs],
+  /// default 60 ms) for blind acoustic observation without disturbing standard
+  /// word-level `minSpeechDurationMs = 80` segmentation.
+  VadAnalysisResult analyzeForShortPhoneme(
+    Float32List samples, {
+    int sampleRate = 16000,
+    int minBurstMs = 60,
+  }) {
+    final standard = analyze(samples, sampleRate: sampleRate);
+    if (standard.speechDetected || standard.errorMessage != null) {
+      return standard;
+    }
+
+    final int numFrames = samples.length ~/ vadWindowSize;
+    if (numFrames <= 0) return standard;
+
+    final int minBurstFrames = math.max(
+      1,
+      ((minBurstMs * sampleRate / 1000) / vadWindowSize).floor(),
+    );
+    int runStartFrame = -1;
+    int bestStartFrame = -1;
+    int bestEndFrame = -1;
+
+    for (int f = 0; f < numFrames; f++) {
+      final int start = f * vadWindowSize;
+      double sumSq = 0.0;
+      double peak = 0.0;
+      for (int i = start; i < start + vadWindowSize; i++) {
+        final v = samples[i].abs();
+        sumSq += v * v;
+        if (v > peak) peak = v;
+      }
+      final rms = math.sqrt(sumSq / vadWindowSize);
+      final active = rms >= 0.015 && peak >= 0.04;
+      if (active) {
+        runStartFrame = runStartFrame < 0 ? f : runStartFrame;
+        if (f - runStartFrame + 1 >= minBurstFrames) {
+          if (bestStartFrame < 0) bestStartFrame = runStartFrame;
+          bestEndFrame = f;
+        }
+      } else {
+        runStartFrame = -1;
+      }
+    }
+
+    if (bestStartFrame < 0 || bestEndFrame < bestStartFrame) {
+      return standard;
+    }
+
+    final int preSamples = (preRollMs * sampleRate / 1000).round();
+    final int postSamples = (postRollMs * sampleRate / 1000).round();
+    final int sliceStart = math.max(
+      0,
+      bestStartFrame * vadWindowSize - preSamples,
+    );
+    final int sliceEnd = math.min(
+      samples.length,
+      (bestEndFrame + 1) * vadWindowSize + postSamples,
+    );
+    final trimmed = Float32List.fromList(samples.sublist(sliceStart, sliceEnd));
+    final int startMs = (sliceStart * 1000 / sampleRate).round();
+    final int endMs = (sliceEnd * 1000 / sampleRate).round();
+    double segSum = 0.0;
+    for (int i = 0; i < trimmed.length; i++) {
+      segSum += trimmed[i] * trimmed[i];
+    }
+    final segRms = math.sqrt(segSum / math.max(1, trimmed.length));
+
+    return VadAnalysisResult(
+      speechDetected: true,
+      speechStartMs: startMs,
+      speechEndMs: endMs,
+      speechProbabilities: standard.speechProbabilities,
+      energyEnvelope: standard.energyEnvelope,
+      trimmedSamples: trimmed,
+      segments: [
+        VadSegment(
+          startMs: startMs,
+          endMs: endMs,
+          startSample: sliceStart,
+          sampleCount: trimmed.length,
+          confidence: 0.75,
+          rms: segRms,
+        ),
+      ],
+      isNativeModel: standard.isNativeModel,
     );
   }
 

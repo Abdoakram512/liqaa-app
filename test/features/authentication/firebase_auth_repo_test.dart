@@ -86,9 +86,11 @@ void main() {
       expect(session.user!.token, isNull);
     },
   );
-  test('only a server claim grants specialist role', () async {
+  test('only a server claim grants specialist or admin role', () async {
     when(() => token.claims).thenReturn({'role': 'specialist'});
     expect((await repo.getCurrentUser())!.role, UserRole.specialist);
+    when(() => token.claims).thenReturn({'role': 'admin'});
+    expect((await repo.refreshSession()).data!.role, UserRole.admin);
   });
   test(
     'registration stores requested role without writing authorization or tokens',

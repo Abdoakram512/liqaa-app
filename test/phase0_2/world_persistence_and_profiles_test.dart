@@ -280,7 +280,7 @@ void main() {
     );
 
     test(
-      'all 150 bundled ElevenLabs Egyptian Arabic WAV assets exist as 24kHz mono PCM16 RIFF WAVE and resolve via YasserPrompt',
+      'all 155 bundled ElevenLabs Egyptian Arabic WAV assets exist as 24kHz mono PCM16 RIFF WAVE and resolve via YasserPrompt',
       () {
         final manifestFile = File(
           'assets/pronunciation/yasser_voice_script_library.json',
@@ -292,8 +292,8 @@ void main() {
         final scripts = (decoded['scripts'] as List<dynamic>)
             .cast<Map<String, dynamic>>();
 
-        expect(scripts.length, 150);
-        expect(YasserPrompt.bundledScriptDurationsMs.length, 150);
+        expect(scripts.length, 155);
+        expect(YasserPrompt.bundledScriptDurationsMs.length, 155);
 
         for (final entry in scripts) {
           final id = entry['id'] as String;

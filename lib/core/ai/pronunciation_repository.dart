@@ -36,6 +36,36 @@ class TaskAnalysisOutput {
   });
 }
 
+class BlindAcousticObservation {
+  final bool speechDetected;
+  final int speechDurationMs;
+  final List<String> recognizedIpaTokens;
+  final double? averageConfidence;
+  final int latencyMs;
+  final String? errorMessage;
+
+  const BlindAcousticObservation({
+    required this.speechDetected,
+    required this.speechDurationMs,
+    this.recognizedIpaTokens = const [],
+    this.averageConfidence,
+    this.latencyMs = 0,
+    this.errorMessage,
+  });
+
+  String get displaySummaryAr {
+    if (errorMessage != null && errorMessage!.isNotEmpty) {
+      return 'ملاحظة تقنية: $errorMessage';
+    }
+    if (!speechDetected || recognizedIpaTokens.isEmpty) {
+      return 'لم يُرصد صوت كلامي واضح؛ التقييم المعتمد لقرار الفاحص.';
+    }
+    final ipa = '/${recognizedIpaTokens.join(' ')}/';
+    final sec = (speechDurationMs / 1000.0).toStringAsFixed(2);
+    return 'رصد أعمى: $ipa • $sec ثانية (${latencyMs}ms)';
+  }
+}
+
 class PronunciationRepository {
   final AudioRecorderService recorder;
   final AudioPreprocessor preprocessor;
@@ -50,6 +80,7 @@ class PronunciationRepository {
 
   List<VocabularyWord> _vocabulary = [];
   bool _isInitialized = false;
+  bool _speechAnalysisReady = false;
 
   PronunciationRepository({
     AudioRecorderService? recorder,
@@ -73,17 +104,35 @@ class PronunciationRepository {
        _worker = worker ?? (useBackgroundWorker ? AiInferenceWorker() : null);
 
   bool get isInitialized => _isInitialized;
+  bool get isSpeechAnalysisReady => _speechAnalysisReady;
   List<VocabularyWord> get vocabulary => _vocabulary;
 
-  /// Loads vocabulary dictionary and initializes real ONNX engines, syncing real model health.
-  Future<void> initialize() async {
-    if (_isInitialized) return;
+  /// Task-scoped lazy initialization for speech/phoneme evaluation:
+  /// loads Silero VAD + GTCRN + Wav2Vec2 (single worker OR main-isolate session)
+  /// without loading Whisper Tiny ASR or duplicating ONNX sessions across isolates.
+  Future<void> initializeForSpeechAnalysis() async {
+    if (_speechAnalysisReady) return;
 
     await modelManager.initialize();
     await vadEngine.initialize();
     await denoiserEngine.initialize();
-    await phonemeEngine.initialize();
-    await sttEngine.initialize();
+
+    bool workerReady = false;
+    if (useBackgroundWorker && _worker != null) {
+      final hasPaths = await phonemeEngine.resolveAssetPathsOnly();
+      if (hasPaths &&
+          phonemeEngine.modelPath != null &&
+          phonemeEngine.vocabPath != null) {
+        workerReady = await _worker.initialize(
+          wav2vecModelPath: phonemeEngine.modelPath,
+          wav2vecVocabPath: phonemeEngine.vocabPath,
+        );
+      }
+    }
+
+    if (!workerReady) {
+      await phonemeEngine.initialize();
+    }
 
     modelManager.syncEngineStatus(
       vad: vadEngine,
@@ -92,12 +141,23 @@ class PronunciationRepository {
       stt: sttEngine,
     );
 
-    // Prepare persistent off-UI inference worker if enabled and native paths resolved.
+    await _loadVocabularyIfEmpty();
+    _speechAnalysisReady = true;
+    debugPrint(
+      '[PronunciationRepository] Lazy speech-analysis ready (worker=$workerReady, mainPhoneme=${phonemeEngine.isNativeAvailable}, sttLoaded=${sttEngine.isInitialized})',
+    );
+  }
+
+  /// Lazily initializes Whisper Tiny ASR only when speech-to-text is requested.
+  Future<void> initializeForStt() async {
+    if (!sttEngine.isInitialized) {
+      await sttEngine.initialize();
+    }
     if (useBackgroundWorker &&
         _worker != null &&
-        phonemeEngine.isNativeAvailable &&
-        phonemeEngine.modelPath != null &&
-        phonemeEngine.vocabPath != null) {
+        (sttEngine.encoderPath != null ||
+            sttEngine.decoderPath != null ||
+            sttEngine.tokensPath != null)) {
       await _worker.initialize(
         wav2vecModelPath: phonemeEngine.modelPath,
         wav2vecVocabPath: phonemeEngine.vocabPath,
@@ -106,7 +166,16 @@ class PronunciationRepository {
         whisperTokensPath: sttEngine.tokensPath,
       );
     }
+    modelManager.syncEngineStatus(
+      vad: vadEngine,
+      denoiser: denoiserEngine,
+      phoneme: phonemeEngine,
+      stt: sttEngine,
+    );
+  }
 
+  Future<void> _loadVocabularyIfEmpty() async {
+    if (_vocabulary.isNotEmpty) return;
     try {
       final String jsonStr = await rootBundle.loadString(
         'assets/pronunciation/egyptian_arabic_dictionary.json',
@@ -120,10 +189,16 @@ class PronunciationRepository {
       debugPrint('[PronunciationRepository] Dictionary load error: $e');
       _vocabulary = _getFallbackVocabulary();
     }
+  }
 
+  /// Full initialization (all engines including Whisper Tiny ASR) for AI Lab diagnostics.
+  Future<void> initialize() async {
+    if (_isInitialized) return;
+    await initializeForSpeechAnalysis();
+    await initializeForStt();
     _isInitialized = true;
     debugPrint(
-      '[PronunciationRepository] Initialized with ${_vocabulary.length} words',
+      '[PronunciationRepository] Full AI Lab initialized with ${_vocabulary.length} words',
     );
   }
 
@@ -136,8 +211,8 @@ class PronunciationRepository {
   }) async {
     final Stopwatch sw = Stopwatch()..start();
 
-    if (!_isInitialized) {
-      await initialize();
+    if (!_speechAnalysisReady) {
+      await initializeForSpeechAnalysis();
     }
 
     if (rawAudioBytes.isEmpty) {
@@ -329,7 +404,10 @@ class PronunciationRepository {
     final Float32List finalSamples = denoise.processedSamples;
 
     // 4. Genuine Blind Acoustic Phoneme Recognition (Wav2Vec2-eSpeak, ZERO TARGET LEAKAGE)
-    if (!phonemeEngine.isNativeAvailable) {
+    final bool phonemeReady =
+        phonemeEngine.isNativeAvailable ||
+        (useBackgroundWorker && (_worker?.isReady ?? false));
+    if (!phonemeReady) {
       sw.stop();
       return _systemFailure(
         word: targetWord,
@@ -547,8 +625,14 @@ class PronunciationRepository {
     int attemptId = 0,
   }) async {
     final Stopwatch totalSw = Stopwatch()..start();
-    if (!_isInitialized) {
-      await initialize();
+    if (!_speechAnalysisReady) {
+      await initializeForSpeechAnalysis();
+    }
+    final bool needsWhisper =
+        mode == LabTaskMode.speechToText ||
+        (mode == LabTaskMode.fullDiagnostics && runWhisperInFull);
+    if (needsWhisper && !sttEngine.isInitialized) {
+      await initializeForStt();
     }
 
     int vadCalls = 0;
@@ -968,6 +1052,118 @@ class PronunciationRepository {
       assessment: assessment,
       rawPhonemes: rawPhonemes,
       telemetry: telemetry,
+    );
+  }
+
+  /// Runs a strictly blind acoustic utterance observation (VAD + conditional GTCRN +
+  /// Wav2Vec2 IPA inference) with zero target-word leakage, designed for optional
+  /// specialist acoustic cues in Subscale 1.
+  Future<BlindAcousticObservation> observeAcousticUtterance({
+    required Uint8List rawAudioBytes,
+  }) async {
+    final Stopwatch sw = Stopwatch()..start();
+    if (!_speechAnalysisReady) {
+      await initializeForSpeechAnalysis();
+    }
+    if (rawAudioBytes.isEmpty) {
+      sw.stop();
+      return BlindAcousticObservation(
+        speechDetected: false,
+        speechDurationMs: 0,
+        latencyMs: sw.elapsedMilliseconds,
+        errorMessage: 'ملف التسجيل فارغ',
+      );
+    }
+
+    late final PreprocessedAudio audio;
+    try {
+      audio = preprocessor.preprocessWav(
+        rawAudioBytes,
+        targetSampleRate: 16000,
+      );
+    } on InvalidAudioFormatException catch (e) {
+      sw.stop();
+      return BlindAcousticObservation(
+        speechDetected: false,
+        speechDurationMs: 0,
+        latencyMs: sw.elapsedMilliseconds,
+        errorMessage: e.message,
+      );
+    }
+
+    Float32List samples = preprocessor.removeDcOffset(audio.samples);
+    if (preprocessor.calculatePeak(samples) < 0.002) {
+      sw.stop();
+      return BlindAcousticObservation(
+        speechDetected: false,
+        speechDurationMs: 0,
+        latencyMs: sw.elapsedMilliseconds,
+      );
+    }
+    if (!vadEngine.isNativeAvailable) {
+      sw.stop();
+      return BlindAcousticObservation(
+        speechDetected: false,
+        speechDurationMs: 0,
+        latencyMs: sw.elapsedMilliseconds,
+        errorMessage: vadEngine.lastError ?? 'VAD غير متاح',
+      );
+    }
+
+    final VadAnalysisResult vad = vadEngine.analyzeForShortPhoneme(samples);
+    if (!vad.speechDetected ||
+        vad.trimmedSamples == null ||
+        vad.trimmedSamples!.isEmpty) {
+      sw.stop();
+      return BlindAcousticObservation(
+        speechDetected: false,
+        speechDurationMs: 0,
+        latencyMs: sw.elapsedMilliseconds,
+      );
+    }
+
+    Float32List activeSamples = vad.trimmedSamples!;
+    final double rawSnr = preprocessor.estimateSnrDb(samples);
+    final double rms = preprocessor.calculateRms(activeSamples);
+    if (rms < 0.05 && rms >= 0.0015) {
+      activeSamples = preprocessor.normalizePeak(
+        activeSamples,
+        targetPeak: 0.7,
+      );
+    }
+
+    final bool prevDenoise = denoiserEngine.enabled;
+    denoiserEngine.enabled = prevDenoise && rawSnr < 14.0;
+    try {
+      final denoise = denoiserEngine.process(activeSamples);
+      if (denoise.hasValidAudio) {
+        activeSamples = denoise.processedSamples;
+      }
+    } finally {
+      denoiserEngine.enabled = prevDenoise;
+    }
+
+    final PhonemeRecognitionResult res = await _recognizePhonemesOffUiIfReady(
+      activeSamples,
+    );
+    sw.stop();
+    if (res.hasError) {
+      return BlindAcousticObservation(
+        speechDetected: true,
+        speechDurationMs: vad.durationMs,
+        latencyMs: sw.elapsedMilliseconds,
+        errorMessage: res.errorMessage,
+      );
+    }
+
+    return BlindAcousticObservation(
+      speechDetected: true,
+      speechDurationMs: vad.durationMs > 0
+          ? vad.durationMs
+          : res.audioDurationMs,
+      recognizedIpaTokens: res.tokens.map((t) => t.symbol).toList(),
+      averageConfidence: res.averageConfidence,
+      latencyMs: sw.elapsedMilliseconds,
     );
   }
 

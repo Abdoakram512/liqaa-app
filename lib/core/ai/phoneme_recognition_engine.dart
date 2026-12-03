@@ -78,6 +78,35 @@ class PhonemeRecognitionEngine {
   String? get vocabPath => _vocabPath;
   String? get lastError => _lastError;
 
+  /// Resolves `model_q4f16.onnx` and `vocab.json` paths and loads the IPA token
+  /// map without opening a main-isolate ONNX session (used when offloading
+  /// inference to `AiInferenceWorker`).
+  Future<bool> resolveAssetPathsOnly() async {
+    _lastError = null;
+    try {
+      _modelPath =
+          modelPathOverride ??
+          await AiAssetHelper.getLocalAssetPath(defaultModelAsset);
+      _vocabPath =
+          vocabPathOverride ??
+          await AiAssetHelper.getLocalAssetPath(defaultVocabAsset);
+
+      if (_modelPath == null || !File(_modelPath!).existsSync()) {
+        _lastError = 'Wav2Vec2-eSpeak ONNX model missing at $_modelPath';
+        return false;
+      }
+      if (_vocabPath == null || !File(_vocabPath!).existsSync()) {
+        _lastError = 'Wav2Vec2-eSpeak vocab.json missing at $_vocabPath';
+        return false;
+      }
+      _loadVocab(_vocabPath!);
+      return true;
+    } catch (e) {
+      _lastError = 'Failed to resolve Wav2Vec2 asset paths: $e';
+      return false;
+    }
+  }
+
   /// Loads `vocab.json` and opens the quantized Wav2Vec2-eSpeak ONNX session.
   Future<void> initialize() async {
     if (_isInitialized && _isNativeAvailable) return;

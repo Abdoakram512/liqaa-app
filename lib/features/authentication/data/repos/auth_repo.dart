@@ -41,4 +41,6 @@ abstract class AuthRepo {
   Future<void> logout();
 
   Future<UserModel?> getCurrentUser();
+
+  Future<AuthResult<UserModel>> refreshSession();
 }

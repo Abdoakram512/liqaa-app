@@ -103,14 +103,12 @@ flutter:
     - assets/images/yasser/original/
     - assets/images/yasser/poses/
     - assets/images/illustrations/
+    - assets/assessment/subscale1/
     - assets/translations/
     - assets/ai_models/silero/
     - assets/ai_models/gtcrn/
-    - assets/ai_models/rnnoise/
     - assets/ai_models/whisper_tiny/
     - assets/ai_models/wav2vec2_espeak/
-    - assets/ai_models/zipformer_v3/
-    - assets/ai_models/zipformer_v2/
     - assets/ai_governance/
     - assets/pronunciation/
     - assets/audio_samples/

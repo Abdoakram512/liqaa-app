@@ -31,6 +31,7 @@ import '../../features/onboarding/data/src/onboarding_local_data_source.dart';
 import '../../features/onboarding/presentation/cubits/onboarding_cubit.dart';
 import '../../features/pronunciation_game/cubits/pronunciation_game_cubit.dart';
 import '../../features/specialist/data/repos/firestore_specialist_repository.dart';
+import '../../features/specialist/data/repos/specialist_admin_repository.dart';
 import '../../features/specialist/data/repos/specialist_repository.dart';
 import '../../features/specialist/presentation/cubits/specialist_cubit.dart';
 import '../../features/splash/presentation/cubits/splash_cubit.dart';
@@ -83,6 +84,7 @@ Future<void> setupServiceLocator() async {
       disposingFunction: (c) => c.close(),
     );
     await sl.resetLazySingleton<SpecialistRepository>();
+    await sl.resetLazySingleton<SpecialistAdminRepository>();
   };
   sl.registerLazySingleton<OnboardingLocalDataSource>(
     () => OnboardingLocalDataSourceImpl(sl()),
@@ -107,6 +109,18 @@ Future<void> setupServiceLocator() async {
     }
     return SpecialistLocalRepository(sl(), accountId: user?.id ?? 'signed-out');
   });
+  sl.registerLazySingleton<SpecialistCallableClient>(
+    () => DioSpecialistCallableClient(
+      dio: sl(),
+      auth: ready ? FirebaseAuth.instance : null,
+    ),
+  );
+  sl.registerLazySingleton<SpecialistAdminRepository>(
+    () => SpecialistAdminRepository(
+      firestore: ready ? FirebaseFirestore.instance : null,
+      callableClient: sl(),
+    ),
+  );
 
   // AI & Speech Subsystem
   sl.registerLazySingleton<AudioRecorderService>(() => AudioRecorderService());
@@ -145,11 +159,16 @@ Future<void> setupServiceLocator() async {
   sl.registerFactory<AuthCubit>(() => AuthCubit(sl()));
   sl.registerLazySingleton<SpecialistCubit>(() {
     final user = session.user;
-    final legacyCount = SpecialistLocalRepository(
+    final draftStore = SpecialistLocalRepository(
       sl(),
       accountId: user?.id ?? 'signed-out',
-    ).countSavedCasesSync();
-    return SpecialistCubit(sl(), legacyLocalCasesCount: legacyCount);
+    );
+    final legacyCount = draftStore.countSavedCasesSync();
+    return SpecialistCubit(
+      sl(),
+      legacyLocalCasesCount: legacyCount,
+      localDraftStore: draftStore,
+    );
   });
   sl.registerLazySingleton<AiLabCubit>(() => AiLabCubit(sl()));
   sl.registerFactory<PronunciationGameCubit>(

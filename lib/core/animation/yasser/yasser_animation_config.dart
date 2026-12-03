@@ -69,6 +69,7 @@ class YasserAnimationConfig {
       case YasserAnimationState.thinking:
       case YasserAnimationState.listening:
       case YasserAnimationState.talking:
+      case YasserAnimationState.walking:
         return YasserAnimationPriority.gesture;
 
       case YasserAnimationState.happy:

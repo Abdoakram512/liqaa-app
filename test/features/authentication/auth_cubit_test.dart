@@ -84,6 +84,10 @@ class StubAuthRepo implements AuthRepo {
 
   @override
   Future<UserModel?> getCurrentUser() async => null;
+
+  @override
+  Future<AuthResult<UserModel>> refreshSession() async =>
+      const AuthResult.failure('unimplemented');
 }
 
 void main() {

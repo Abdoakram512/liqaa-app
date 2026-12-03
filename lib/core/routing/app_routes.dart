@@ -12,17 +12,42 @@ abstract final class AppRoutes {
 
   // Primary Product Hubs
   static const String home = '/home';
+  static const String world = '/world';
   static const String profileSetup = '/profile-setup';
   static const String adventureDetail = '/adventure/:regionId';
   static const String activity = '/activity/:gameType';
   static const String specialistDashboard = '/specialist';
+  static const String specialistApplication = '/specialist/application';
   static const String specialistCaseDetail = '/specialist/cases/:caseId';
+  static const String specialistSubscale1 =
+      '/specialist/cases/:caseId/subscale1';
+  static const String adminSpecialists = '/admin/specialists';
 
   static String adventurePath(String regionId) => '/adventure/$regionId';
   static String activityPath(String gameType) => '/activity/$gameType';
+  static String specialistWorldPath({
+    required String caseId,
+    String? caseName,
+    String? assessmentId,
+  }) {
+    final params = <String, String>{
+      'caseId': caseId,
+      if (caseName != null && caseName.isNotEmpty) 'caseName': caseName,
+      if (assessmentId != null && assessmentId.isNotEmpty)
+        'assessmentId': assessmentId,
+    };
+    return Uri(path: world, queryParameters: params).toString();
+  }
 
   static String specialistCasePath(String caseId) =>
       '/specialist/cases/$caseId';
+
+  static String specialistSubscale1Path(String caseId, {String? assessmentId}) {
+    if (assessmentId != null && assessmentId.isNotEmpty) {
+      return '/specialist/cases/$caseId/subscale1?assessmentId=$assessmentId';
+    }
+    return '/specialist/cases/$caseId/subscale1';
+  }
 
   // Character & Lab Routes
   static const String animationLab = '/animation-lab';

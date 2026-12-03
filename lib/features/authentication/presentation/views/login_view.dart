@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/animation/yasser/yasser_controller.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../core/routing/auth_route_guard.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/yasser_design_tokens.dart';
@@ -157,9 +158,7 @@ class _LoginViewState extends State<LoginView> {
             tone: YasserBannerTone.success,
           );
 
-          final targetRoute = state.user.role == UserRole.specialist
-              ? AppRoutes.specialistDashboard
-              : AppRoutes.home;
+          final targetRoute = postAuthRouteForUser(state.user);
 
           Future.delayed(const Duration(milliseconds: 950), () {
             if (context.mounted) {

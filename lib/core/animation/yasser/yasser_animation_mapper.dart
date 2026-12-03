@@ -76,6 +76,8 @@ abstract final class YasserAnimationMapper {
       'assets/images/yasser/poses/yasser_celebrating.png';
   static const String presentingPose =
       'assets/images/yasser/poses/yasser_presenting.png';
+  static const String walkingPose =
+      'assets/images/yasser/poses/yasser_walking.png';
 
   static YasserStateMapping map(
     YasserAnimationState state, {
@@ -328,6 +330,16 @@ abstract final class YasserAnimationMapper {
           gazeTarget: Offset.zero,
           fallbackAssetPath: standingPose,
           arabicTitle: 'العودة للوضع الطبيعي',
+        );
+
+      case YasserAnimationState.walking:
+        return const YasserStateMapping(
+          semanticState: YasserAnimationState.walking,
+          rivePasswordTyping: false,
+          riveViewModelTrigger: 'wave',
+          gazeTarget: Offset(0.3, 0.0),
+          fallbackAssetPath: walkingPose,
+          arabicTitle: 'المشي نحو المحطة',
         );
     }
   }

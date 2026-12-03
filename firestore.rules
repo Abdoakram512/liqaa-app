@@ -4,6 +4,9 @@ service cloud.firestore {
     function owner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
+    function isAdmin() {
+      return request.auth != null && request.auth.token.role == 'admin';
+    }
     function validProfile() {
       let d = request.resource.data;
       return d.keys().hasOnly(['name', 'requestedRole', 'organization', 'createdAt'])
@@ -13,12 +16,85 @@ service cloud.firestore {
         && (d.organization == null || (d.organization is string && d.organization.size() <= 200));
     }
     match /profiles/{uid} {
-      allow get: if owner(uid);
+      allow get: if owner(uid) || isAdmin();
       allow create: if owner(uid) && validProfile()
         && request.resource.data.createdAt == request.time;
       allow update: if owner(uid) && validProfile()
         && request.resource.data.createdAt == resource.data.createdAt;
       allow list, delete: if false;
+    }
+
+    function validSpecialistApplication(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'organization',
+          'specialty',
+          'phone',
+          'license_number',
+          'notes',
+          'status',
+          'rejection_reason',
+          'submitted_at',
+          'reviewed_at',
+          'reviewed_by',
+          'created_at',
+          'updated_at'
+        ])
+        && d.keys().hasAll([
+          'uid',
+          'name',
+          'email',
+          'organization',
+          'specialty',
+          'phone',
+          'license_number',
+          'notes',
+          'status',
+          'rejection_reason',
+          'submitted_at',
+          'reviewed_at',
+          'reviewed_by',
+          'created_at',
+          'updated_at'
+        ])
+        && d.uid is string && d.uid == uid
+        && d.name is string && d.name.trim().size() > 0 && d.name.size() <= 120
+        && d.email is string && d.email.trim().size() > 2 && d.email.size() <= 160
+        && (d.organization == null || (d.organization is string && d.organization.size() <= 200))
+        && (d.specialty == null || (d.specialty is string && d.specialty.size() <= 200))
+        && (d.phone == null || (d.phone is string && d.phone.size() <= 40))
+        && (d.license_number == null || (d.license_number is string && d.license_number.size() <= 100))
+        && (d.notes == null || (d.notes is string && d.notes.size() <= 2000))
+        && d.status in ['incomplete', 'pending']
+        && d.rejection_reason == null
+        && d.reviewed_at == null
+        && d.reviewed_by == null
+        && ((d.status == 'incomplete' && d.submitted_at == null)
+          || (d.status == 'pending' && d.submitted_at == request.time));
+    }
+
+    match /specialist_applications/{uid} {
+      allow get: if owner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if owner(uid)
+        && validSpecialistApplication(uid)
+        && request.resource.data.created_at == request.time
+        && request.resource.data.updated_at == request.time;
+      allow update: if owner(uid)
+        && resource.data.status in ['incomplete', 'rejected']
+        && validSpecialistApplication(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.created_at == resource.data.created_at
+        && request.resource.data.updated_at == request.time;
+      allow delete: if false;
+    }
+
+    match /specialist_invitations/{inviteId} {
+      allow get, list: if isAdmin();
+      allow write: if false;
     }
 
     function isApprovedSpecialist(specialistUid) {
@@ -92,6 +168,14 @@ service cloud.firestore {
           'relationship_months',
           'examiner_name',
           'examiner_address',
+          'age_manually_edited',
+          'content_version',
+          'completion_status',
+          'familiarization_completed',
+          'training_completed',
+          'current_item_index',
+          'training_responses',
+          'item_responses',
           'subscale_results',
           'composite_result',
           'created_at',
@@ -142,6 +226,14 @@ service cloud.firestore {
         && (d.relationship_months == null || (d.relationship_months is int && d.relationship_months >= 0 && d.relationship_months <= 1200))
         && (d.examiner_name == null || (d.examiner_name is string && d.examiner_name.size() <= 120))
         && (d.examiner_address == null || (d.examiner_address is string && d.examiner_address.size() <= 240))
+        && (!('age_manually_edited' in d) || d.age_manually_edited is bool)
+        && (!('content_version' in d) || d.content_version == null || (d.content_version is string && d.content_version.size() <= 40))
+        && (!('completion_status' in d) || d.completion_status == null || d.completion_status in ['inProgress', 'completed'])
+        && (!('familiarization_completed' in d) || d.familiarization_completed == null || d.familiarization_completed is bool)
+        && (!('training_completed' in d) || d.training_completed == null || d.training_completed is bool)
+        && (!('current_item_index' in d) || d.current_item_index == null || (d.current_item_index is int && d.current_item_index >= 0 && d.current_item_index <= 100))
+        && (!('training_responses' in d) || d.training_responses == null || (d.training_responses is list && d.training_responses.size() <= 10))
+        && (!('item_responses' in d) || d.item_responses == null || (d.item_responses is list && d.item_responses.size() <= 40))
         && d.subscale_results is list && d.subscale_results.size() <= 4
         && d.composite_result is map
         && d.composite_result.keys().hasOnly([

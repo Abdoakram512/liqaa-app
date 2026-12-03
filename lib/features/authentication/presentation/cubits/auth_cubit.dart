@@ -142,6 +142,27 @@ class AuthCubit extends Cubit<AuthState> {
     if (!isClosed) emit(const AuthLoggedOut());
   }
 
+  Future<void> refreshSession() async {
+    if (state is AuthLoading) return;
+    emit(const AuthLoading(operation: 'refresh'));
+    final result = await _authRepo.refreshSession();
+    if (isClosed) return;
+    if (result.isSuccess && result.data != null) {
+      emit(
+        AuthSuccess(
+          user: result.data!,
+          message: 'تم تحديث حالة الحساب والصلاحيات.',
+        ),
+      );
+    } else {
+      emit(
+        AuthFailure(
+          message: result.error ?? 'تعذر تحديث الصلاحيات الآن، حاول مرة أخرى.',
+        ),
+      );
+    }
+  }
+
   void resetToInitial() {
     if (!isClosed) emit(const AuthInitial());
   }

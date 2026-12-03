@@ -10,12 +10,14 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/secondary_button.dart';
 import '../../../../core/widgets/yasser_text_field.dart';
 import '../../data/models/specialist_models.dart';
+import 'chronological_age_fields.dart';
 
 class AssessmentFormResult {
   final String caseName;
   final DateTime assessmentDate;
   final DateTime? birthDate;
   final ChronologicalAge? chronologicalAge;
+  final bool ageManuallyEdited;
   final CaseGender? gender;
   final CaseClassification? caseType;
   final String? caseTypeDetail;
@@ -31,6 +33,7 @@ class AssessmentFormResult {
     required this.assessmentDate,
     this.birthDate,
     this.chronologicalAge,
+    this.ageManuallyEdited = false,
     this.gender,
     this.caseType,
     this.caseTypeDetail,
@@ -90,9 +93,13 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
   late final TextEditingController _relMonthsController;
   late final TextEditingController _examinerNameController;
   late final TextEditingController _examinerAddressController;
+  late final TextEditingController _ageYearsController;
+  late final TextEditingController _ageMonthsController;
+  late final TextEditingController _ageDaysController;
 
   late DateTime _assessmentDate;
   DateTime? _birthDate;
+  bool _ageManuallyEdited = false;
   CaseGender? _gender;
   CaseClassification? _caseType;
   bool _isSaving = false;
@@ -131,6 +138,24 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
     _examinerAddressController = TextEditingController(
       text: existing?.examinerAddress ?? '',
     );
+    _ageYearsController = TextEditingController();
+    _ageMonthsController = TextEditingController();
+    _ageDaysController = TextEditingController();
+    _ageManuallyEdited = existing?.ageManuallyEdited ?? false;
+    final initialAge =
+        existing?.chronologicalAge ??
+        (_birthDate != null
+            ? ChronologicalAge.calculate(
+                birthDate: _birthDate!,
+                assessmentDate: _assessmentDate,
+              )
+            : null);
+    syncAgeControllersFromValue(
+      initialAge,
+      yearsController: _ageYearsController,
+      monthsController: _ageMonthsController,
+      daysController: _ageDaysController,
+    );
   }
 
   @override
@@ -143,6 +168,9 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
     _relMonthsController.dispose();
     _examinerNameController.dispose();
     _examinerAddressController.dispose();
+    _ageYearsController.dispose();
+    _ageMonthsController.dispose();
+    _ageDaysController.dispose();
     super.dispose();
   }
 
@@ -173,6 +201,27 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
       } else {
         _assessmentDate = picked;
       }
+      if (!_ageManuallyEdited) {
+        syncAgeControllersFromValue(
+          _computedAge,
+          yearsController: _ageYearsController,
+          monthsController: _ageMonthsController,
+          daysController: _ageDaysController,
+        );
+      }
+      _saveError = null;
+    });
+  }
+
+  void _recalculateAgeFromDates() {
+    setState(() {
+      _ageManuallyEdited = false;
+      syncAgeControllersFromValue(
+        _computedAge,
+        yearsController: _ageYearsController,
+        monthsController: _ageMonthsController,
+        daysController: _ageDaysController,
+      );
       _saveError = null;
     });
   }
@@ -187,7 +236,7 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
   Future<void> _submit() async {
     if (_isSaving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_hasDateOrderError) {
+    if (_hasDateOrderError && !_ageManuallyEdited) {
       setState(() {
         _saveError =
             'تاريخ التقييم لا يمكن أن يسبق تاريخ الميلاد. يرجى مراجعة التاريخين.';
@@ -201,12 +250,20 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
     final relMonths = _relMonthsController.text.trim().isEmpty
         ? null
         : int.tryParse(_relMonthsController.text.trim());
+    final editedAge = parseChronologicalAgeFields(
+      yearsController: _ageYearsController,
+      monthsController: _ageMonthsController,
+      daysController: _ageDaysController,
+    );
 
     final result = AssessmentFormResult(
       caseName: _caseNameController.text.trim(),
       assessmentDate: _assessmentDate,
       birthDate: _birthDate,
-      chronologicalAge: _computedAge,
+      chronologicalAge: _ageManuallyEdited
+          ? editedAge
+          : (editedAge ?? _computedAge),
+      ageManuallyEdited: _ageManuallyEdited,
       gender: _gender,
       caseType: _caseType,
       caseTypeDetail: _caseTypeDetailController.text.trim().isEmpty
@@ -255,7 +312,6 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final isEdit = widget.existingAssessment != null;
-    final age = _computedAge;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -349,44 +405,32 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
                       formattedValue: _formatDayMonthYear(_birthDate),
                       onTap: () => _pickDate(isBirth: true),
                       onClear: _birthDate != null
-                          ? () => setState(() => _birthDate = null)
+                          ? () => setState(() {
+                              _birthDate = null;
+                              if (!_ageManuallyEdited) {
+                                syncAgeControllersFromValue(
+                                  null,
+                                  yearsController: _ageYearsController,
+                                  monthsController: _ageMonthsController,
+                                  daysController: _ageDaysController,
+                                );
+                              }
+                            })
                           : null,
                     ),
                     SizedBox(height: 10.h),
 
-                    Container(
-                      padding: EdgeInsets.all(10.w),
-                      decoration: ShapeDecoration(
-                        color: _hasDateOrderError
-                            ? AppColors.errorSoft
-                            : AppColors.surfaceVariant,
-                        shape: YasserShapes.squircle(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'العمر الزمني (يوم / شهر / سنة):',
-                            style: AppTextStyles.labelSmall.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          SizedBox(height: 4.h),
-                          Text(
-                            _birthDate == null
-                                ? 'غير محدد (يُحسب عند إدخال تاريخ الميلاد)'
-                                : _hasDateOrderError
-                                ? 'غير صالح — تاريخ التقييم يسبق تاريخ الميلاد'
-                                : age!.formattedArabic,
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: _hasDateOrderError
-                                  ? AppColors.error
-                                  : AppColors.primaryDeep,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
+                    ChronologicalAgeFields(
+                      yearsController: _ageYearsController,
+                      monthsController: _ageMonthsController,
+                      daysController: _ageDaysController,
+                      ageManuallyEdited: _ageManuallyEdited,
+                      birthDate: _birthDate,
+                      computedAge: _computedAge,
+                      hasDateOrderError: _hasDateOrderError,
+                      onManualEdit: () =>
+                          setState(() => _ageManuallyEdited = true),
+                      onRecalculate: _recalculateAgeFromDates,
                     ),
                     SizedBox(height: 14.h),
 

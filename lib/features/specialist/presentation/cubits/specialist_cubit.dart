@@ -9,11 +9,17 @@ import 'specialist_state.dart';
 
 class SpecialistCubit extends Cubit<SpecialistState> {
   final SpecialistRepository _repository;
+  final SpecialistLocalRepository? _localDraftStore;
   final int legacyLocalCasesCount;
   int _idCounter = 0;
+  final Set<String> _inFlightAssessmentSaves = <String>{};
 
-  SpecialistCubit(this._repository, {this.legacyLocalCasesCount = 0})
-    : super(const SpecialistState());
+  SpecialistCubit(
+    this._repository, {
+    this.legacyLocalCasesCount = 0,
+    SpecialistLocalRepository? localDraftStore,
+  }) : _localDraftStore = localDraftStore,
+       super(const SpecialistState());
 
   bool get isCloudSynced => _repository is FirestoreSpecialistRepository;
 
@@ -92,7 +98,33 @@ class SpecialistCubit extends Cubit<SpecialistState> {
       final sessions = details[1] as List<TrainingSessionRecord>;
       final attempts = details[2] as List<PronunciationAttemptRecord>;
       final assignments = details[3] as List<SpecialistActivityAssignment>;
-      final assessments = details[4] as List<AssessmentRecord>;
+      final remoteAssessments = details[4] as List<AssessmentRecord>;
+      final drafts =
+          await _localDraftStore?.getAssessmentDrafts(caseId: caseId) ??
+          const <AssessmentRecord>[];
+      final mergedById = <String, AssessmentRecord>{
+        for (final a in remoteAssessments) a.id: a,
+      };
+      final syncMap = Map<String, AssessmentSyncState>.from(
+        state.assessmentSyncStates,
+      );
+      for (final a in remoteAssessments) {
+        syncMap.putIfAbsent(
+          a.id,
+          () => isCloudSynced
+              ? AssessmentSyncState.cloudConfirmed
+              : AssessmentSyncState.localOnly,
+        );
+      }
+      for (final d in drafts) {
+        final existing = mergedById[d.id];
+        if (existing == null || d.updatedAt.isAfter(existing.updatedAt)) {
+          mergedById[d.id] = d;
+          syncMap[d.id] = AssessmentSyncState.localRetained;
+        }
+      }
+      final assessments = mergedById.values.toList()
+        ..sort((a, b) => b.assessmentDate.compareTo(a.assessmentDate));
 
       if (isClosed) return fetched;
       final updatedCases = [
@@ -128,6 +160,7 @@ class SpecialistCubit extends Cubit<SpecialistState> {
           notesByCase: updatedNotes,
           allAssignments: updatedAssignments,
           allAssessments: updatedAssessments,
+          assessmentSyncStates: syncMap,
         ),
       );
       return fetched;
@@ -221,6 +254,8 @@ class SpecialistCubit extends Cubit<SpecialistState> {
     required String caseName,
     required DateTime assessmentDate,
     DateTime? birthDate,
+    ChronologicalAge? chronologicalAge,
+    bool ageManuallyEdited = false,
     CaseGender? gender,
     CaseClassification? caseType,
     String? caseTypeDetail,
@@ -232,24 +267,28 @@ class SpecialistCubit extends Cubit<SpecialistState> {
     String? examinerAddress,
   }) async {
     final now = DateTime.now();
-    final age = birthDate != null
+    final computedAge = birthDate != null
         ? ChronologicalAge.calculate(
             birthDate: birthDate,
             assessmentDate: assessmentDate,
           )
         : null;
-    if (birthDate != null && age == null) {
+    if (birthDate != null && computedAge == null && !ageManuallyEdited) {
       throw ArgumentError(
         'تاريخ التقييم يجب أن يكون بعد أو مساوياً لتاريخ الميلاد',
       );
     }
+    final effectiveAge = (ageManuallyEdited && chronologicalAge != null)
+        ? chronologicalAge
+        : (chronologicalAge ?? computedAge);
     final record = AssessmentRecord(
       id: _generateId('assess'),
       caseId: caseId,
       caseName: caseName.trim(),
       assessmentDate: assessmentDate,
       birthDate: birthDate,
-      chronologicalAge: age,
+      chronologicalAge: effectiveAge,
+      ageManuallyEdited: ageManuallyEdited,
       gender: gender,
       caseType: caseType,
       caseTypeDetail: caseTypeDetail?.trim().isEmpty == true
@@ -279,39 +318,120 @@ class SpecialistCubit extends Cubit<SpecialistState> {
       await loadCaseById(caseId);
       return record;
     } catch (e) {
+      await _localDraftStore?.saveAssessmentDraft(record);
       if (!isClosed) {
-        emit(state.copyWith(errorMessage: 'تعذّر حفظ استمارة التقييم: $e'));
+        emit(
+          state.copyWith(
+            errorMessage: 'تعذّر حفظ استمارة التقييم: $e',
+            assessmentSyncStates: {
+              ...state.assessmentSyncStates,
+              record.id: AssessmentSyncState.syncFailed,
+            },
+          ),
+        );
       }
       rethrow;
     }
   }
 
   Future<void> updateAssessment(AssessmentRecord updated) async {
-    final age = updated.birthDate != null
-        ? ChronologicalAge.calculate(
-            birthDate: updated.birthDate!,
-            assessmentDate: updated.assessmentDate,
-          )
-        : updated.chronologicalAge;
-    if (updated.birthDate != null && age == null) {
+    final age = (updated.ageManuallyEdited && updated.chronologicalAge != null)
+        ? updated.chronologicalAge
+        : (updated.birthDate != null
+              ? ChronologicalAge.calculate(
+                  birthDate: updated.birthDate!,
+                  assessmentDate: updated.assessmentDate,
+                )
+              : updated.chronologicalAge);
+    if (updated.birthDate != null &&
+        age == null &&
+        !updated.ageManuallyEdited) {
       throw ArgumentError(
         'تاريخ التقييم يجب أن يكون بعد أو مساوياً لتاريخ الميلاد',
       );
     }
     try {
-      await _repository.saveAssessment(
-        updated.copyWith(
-          chronologicalAge: age,
-          clearChronologicalAge: updated.birthDate == null && age == null,
-          updatedAt: DateTime.now(),
-        ),
+      final saved = updated.copyWith(
+        chronologicalAge: age,
+        clearChronologicalAge:
+            !updated.ageManuallyEdited &&
+            updated.birthDate == null &&
+            age == null,
+        updatedAt: DateTime.now(),
       );
+      await _repository.saveAssessment(saved);
+      await _localDraftStore?.clearAssessmentDraft(saved.id);
       await loadCaseById(updated.caseId);
     } catch (e) {
       if (!isClosed) {
         emit(state.copyWith(errorMessage: 'تعذّر تحديث استمارة التقييم: $e'));
       }
       rethrow;
+    }
+  }
+
+  /// Crash-resilient checkpoint & final save with duplicate in-flight guard.
+  Future<AssessmentSyncState> saveAssessmentProgress(
+    AssessmentRecord assessment, {
+    bool syncRemote = true,
+  }) async {
+    final stamped = assessment.copyWith(updatedAt: DateTime.now());
+    await _localDraftStore?.saveAssessmentDraft(stamped);
+    final retainedState = isCloudSynced
+        ? AssessmentSyncState.localRetained
+        : AssessmentSyncState.localOnly;
+
+    if (!isClosed) {
+      emit(
+        state.copyWith(
+          allAssessments: [
+            stamped,
+            ...state.allAssessments.where((a) => a.id != stamped.id),
+          ],
+          assessmentSyncStates: {
+            ...state.assessmentSyncStates,
+            stamped.id: retainedState,
+          },
+        ),
+      );
+    }
+
+    if (!syncRemote) return retainedState;
+    if (_inFlightAssessmentSaves.contains(stamped.id)) {
+      return retainedState;
+    }
+    _inFlightAssessmentSaves.add(stamped.id);
+    try {
+      await _repository.saveAssessment(stamped);
+      await _localDraftStore?.clearAssessmentDraft(stamped.id);
+      final doneState = isCloudSynced
+          ? AssessmentSyncState.cloudConfirmed
+          : AssessmentSyncState.localOnly;
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            assessmentSyncStates: {
+              ...state.assessmentSyncStates,
+              stamped.id: doneState,
+            },
+          ),
+        );
+      }
+      return doneState;
+    } catch (_) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            assessmentSyncStates: {
+              ...state.assessmentSyncStates,
+              stamped.id: AssessmentSyncState.syncFailed,
+            },
+          ),
+        );
+      }
+      return AssessmentSyncState.syncFailed;
+    } finally {
+      _inFlightAssessmentSaves.remove(stamped.id);
     }
   }
 

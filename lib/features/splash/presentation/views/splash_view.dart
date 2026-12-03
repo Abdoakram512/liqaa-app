@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/dependency_injection/service_locator.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../../core/routing/auth_route_guard.dart';
 import '../../../../core/widgets/phonological_background.dart';
 import '../cubits/splash_cubit.dart';
 import '../cubits/splash_state.dart';
@@ -23,10 +24,10 @@ class SplashView extends StatelessWidget {
               context.go(AppRoutes.onboarding);
             case SplashNavigateToAuth():
               context.go(AppRoutes.auth);
-            case SplashNavigateToChildHome():
-              context.go(AppRoutes.home);
-            case SplashNavigateToSpecialist():
-              context.go(AppRoutes.specialistDashboard);
+            case SplashNavigateToChildHome(:final user):
+              context.go(postAuthRouteForUser(user));
+            case SplashNavigateToSpecialist(:final user):
+              context.go(postAuthRouteForUser(user));
             case SplashInitial() || SplashAnimating():
               break;
           }

@@ -43,6 +43,98 @@ enum CaseGender {
   };
 }
 
+enum AssessmentCompletionStatus {
+  inProgress,
+  completed;
+
+  String get arabicLabel => switch (this) {
+    AssessmentCompletionStatus.inProgress => 'قيد التنفيذ (غير مكتمل)',
+    AssessmentCompletionStatus.completed => 'مكتمل',
+  };
+}
+
+enum AssessmentSyncState {
+  localOnly,
+  localRetained,
+  cloudConfirmed,
+  syncFailed;
+
+  String get arabicLabel => switch (this) {
+    AssessmentSyncState.localOnly => 'محفوظ محليًا',
+    AssessmentSyncState.localRetained => 'محفوظ محليًا بانتظار المزامنة',
+    AssessmentSyncState.cloudConfirmed => 'تم الحفظ في السحابة',
+    AssessmentSyncState.syncFailed => 'محفوظ محليًا (تعذرت المزامنة)',
+  };
+}
+
+class SubscaleItemResponse extends Equatable {
+  final String itemId;
+  final String dimensionId;
+  final bool isTraining;
+  final String? selectedChoice;
+  final int? examinerScore;
+  final String? acousticSummary;
+  final bool isTechnicalRetry;
+  final String? notes;
+  final DateTime updatedAt;
+
+  const SubscaleItemResponse({
+    required this.itemId,
+    required this.dimensionId,
+    this.isTraining = false,
+    this.selectedChoice,
+    this.examinerScore,
+    this.acousticSummary,
+    this.isTechnicalRetry = false,
+    this.notes,
+    required this.updatedAt,
+  });
+
+  bool get isConfirmedScored =>
+      !isTraining &&
+      !isTechnicalRetry &&
+      (examinerScore == 0 || examinerScore == 1);
+
+  Map<String, dynamic> toJson() => {
+    'item_id': itemId,
+    'dimension_id': dimensionId,
+    'is_training': isTraining,
+    'selected_choice': selectedChoice,
+    'examiner_score': examinerScore,
+    'acoustic_summary': acousticSummary,
+    'is_technical_retry': isTechnicalRetry,
+    'notes': notes,
+    'updated_at': updatedAt.toIso8601String(),
+  };
+
+  factory SubscaleItemResponse.fromJson(Map<String, dynamic> json) {
+    return SubscaleItemResponse(
+      itemId: json['item_id'] as String? ?? '',
+      dimensionId: json['dimension_id'] as String? ?? '',
+      isTraining: json['is_training'] as bool? ?? false,
+      selectedChoice: json['selected_choice'] as String?,
+      examinerScore: (json['examiner_score'] as num?)?.toInt(),
+      acousticSummary: json['acoustic_summary'] as String?,
+      isTechnicalRetry: json['is_technical_retry'] as bool? ?? false,
+      notes: json['notes'] as String?,
+      updatedAt: _parseDateTime(json['updated_at']),
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    itemId,
+    dimensionId,
+    isTraining,
+    selectedChoice,
+    examinerScore,
+    acousticSummary,
+    isTechnicalRetry,
+    notes,
+    updatedAt,
+  ];
+}
+
 enum CaseClassification {
   normal,
   withDisability;
@@ -833,6 +925,14 @@ class AssessmentRecord extends Equatable {
   final int? relationshipMonths;
   final String? examinerName;
   final String? examinerAddress;
+  final bool ageManuallyEdited;
+  final String? contentVersion;
+  final AssessmentCompletionStatus? completionStatus;
+  final bool? familiarizationCompleted;
+  final bool? trainingCompleted;
+  final int? currentItemIndex;
+  final List<SubscaleItemResponse>? trainingResponses;
+  final List<SubscaleItemResponse>? itemResponses;
   final List<SubscaleResultEntry> subscaleResults;
   final CompositePerformanceResult compositeResult;
   final DateTime createdAt;
@@ -855,6 +955,14 @@ class AssessmentRecord extends Equatable {
     this.relationshipMonths,
     this.examinerName,
     this.examinerAddress,
+    this.ageManuallyEdited = false,
+    this.contentVersion,
+    this.completionStatus,
+    this.familiarizationCompleted,
+    this.trainingCompleted,
+    this.currentItemIndex,
+    this.trainingResponses,
+    this.itemResponses,
     List<SubscaleResultEntry>? subscaleResults,
     this.compositeResult = const CompositePerformanceResult(),
     required this.createdAt,
@@ -892,6 +1000,14 @@ class AssessmentRecord extends Equatable {
     bool clearRelationshipMonths = false,
     String? examinerName,
     String? examinerAddress,
+    bool? ageManuallyEdited,
+    String? contentVersion,
+    AssessmentCompletionStatus? completionStatus,
+    bool? familiarizationCompleted,
+    bool? trainingCompleted,
+    int? currentItemIndex,
+    List<SubscaleItemResponse>? trainingResponses,
+    List<SubscaleItemResponse>? itemResponses,
     List<SubscaleResultEntry>? subscaleResults,
     CompositePerformanceResult? compositeResult,
     DateTime? updatedAt,
@@ -921,6 +1037,15 @@ class AssessmentRecord extends Equatable {
           : (relationshipMonths ?? this.relationshipMonths),
       examinerName: examinerName ?? this.examinerName,
       examinerAddress: examinerAddress ?? this.examinerAddress,
+      ageManuallyEdited: ageManuallyEdited ?? this.ageManuallyEdited,
+      contentVersion: contentVersion ?? this.contentVersion,
+      completionStatus: completionStatus ?? this.completionStatus,
+      familiarizationCompleted:
+          familiarizationCompleted ?? this.familiarizationCompleted,
+      trainingCompleted: trainingCompleted ?? this.trainingCompleted,
+      currentItemIndex: currentItemIndex ?? this.currentItemIndex,
+      trainingResponses: trainingResponses ?? this.trainingResponses,
+      itemResponses: itemResponses ?? this.itemResponses,
       subscaleResults: subscaleResults ?? this.subscaleResults,
       compositeResult: compositeResult ?? this.compositeResult,
       createdAt: createdAt,
@@ -945,6 +1070,17 @@ class AssessmentRecord extends Equatable {
     'relationship_months': relationshipMonths,
     'examiner_name': examinerName,
     'examiner_address': examinerAddress,
+    if (ageManuallyEdited) 'age_manually_edited': true,
+    if (contentVersion != null) 'content_version': contentVersion,
+    if (completionStatus != null) 'completion_status': completionStatus!.name,
+    if (familiarizationCompleted != null)
+      'familiarization_completed': familiarizationCompleted,
+    if (trainingCompleted != null) 'training_completed': trainingCompleted,
+    if (currentItemIndex != null) 'current_item_index': currentItemIndex,
+    if (trainingResponses != null)
+      'training_responses': trainingResponses!.map((e) => e.toJson()).toList(),
+    if (itemResponses != null)
+      'item_responses': itemResponses!.map((e) => e.toJson()).toList(),
     'subscale_results': normalizedSubscaleResults
         .map((e) => e.toJson())
         .toList(),
@@ -953,7 +1089,7 @@ class AssessmentRecord extends Equatable {
     'updated_at': updatedAt.toIso8601String(),
   };
 
-  Map<String, dynamic> toFirestoreCreate(String ownerUid) => {
+  Map<String, dynamic> _sharedFirestoreFields(String ownerUid) => {
     'id': id,
     'case_id': caseId,
     'specialist_uid': ownerUid,
@@ -970,35 +1106,31 @@ class AssessmentRecord extends Equatable {
     'relationship_months': relationshipMonths,
     'examiner_name': examinerName,
     'examiner_address': examinerAddress,
+    if (ageManuallyEdited) 'age_manually_edited': true,
+    if (contentVersion != null) 'content_version': contentVersion,
+    if (completionStatus != null) 'completion_status': completionStatus!.name,
+    if (familiarizationCompleted != null)
+      'familiarization_completed': familiarizationCompleted,
+    if (trainingCompleted != null) 'training_completed': trainingCompleted,
+    if (currentItemIndex != null) 'current_item_index': currentItemIndex,
+    if (trainingResponses != null)
+      'training_responses': trainingResponses!.map((e) => e.toJson()).toList(),
+    if (itemResponses != null)
+      'item_responses': itemResponses!.map((e) => e.toJson()).toList(),
     'subscale_results': normalizedSubscaleResults
         .map((e) => e.toJson())
         .toList(),
     'composite_result': compositeResult.toJson(),
+  };
+
+  Map<String, dynamic> toFirestoreCreate(String ownerUid) => {
+    ..._sharedFirestoreFields(ownerUid),
     'created_at': FieldValue.serverTimestamp(),
     'updated_at': FieldValue.serverTimestamp(),
   };
 
   Map<String, dynamic> toFirestoreUpdate(String ownerUid) => {
-    'id': id,
-    'case_id': caseId,
-    'specialist_uid': ownerUid,
-    'case_name': caseName,
-    'assessment_date': Timestamp.fromDate(assessmentDate),
-    'birth_date': birthDate != null ? Timestamp.fromDate(birthDate!) : null,
-    'chronological_age': chronologicalAge?.toJson(),
-    'gender': gender?.name,
-    'case_type': caseType?.name,
-    'case_type_detail': caseTypeDetail,
-    'respondent_name': respondentName,
-    'respondent_address': respondentAddress,
-    'relationship_days': relationshipDays,
-    'relationship_months': relationshipMonths,
-    'examiner_name': examinerName,
-    'examiner_address': examinerAddress,
-    'subscale_results': normalizedSubscaleResults
-        .map((e) => e.toJson())
-        .toList(),
-    'composite_result': compositeResult.toJson(),
+    ..._sharedFirestoreFields(ownerUid),
     'updated_at': FieldValue.serverTimestamp(),
   };
 
@@ -1036,6 +1168,25 @@ class AssessmentRecord extends Equatable {
     final created = _parseDateTime(json['created_at']);
     final updated = _parseDateTime(json['updated_at'], fallback: created);
 
+    final completionName = json['completion_status'] as String?;
+    final parsedCompletion = completionName == null
+        ? null
+        : AssessmentCompletionStatus.values
+              .where((s) => s.name == completionName)
+              .firstOrNull;
+
+    final rawTraining = json['training_responses'] as List<dynamic>?;
+    final parsedTraining = rawTraining
+        ?.whereType<Map<String, dynamic>>()
+        .map(SubscaleItemResponse.fromJson)
+        .toList();
+
+    final rawItems = json['item_responses'] as List<dynamic>?;
+    final parsedItems = rawItems
+        ?.whereType<Map<String, dynamic>>()
+        .map(SubscaleItemResponse.fromJson)
+        .toList();
+
     return AssessmentRecord(
       id: (json['id'] as String?)?.isNotEmpty == true
           ? json['id'] as String
@@ -1058,6 +1209,14 @@ class AssessmentRecord extends Equatable {
       relationshipMonths: (json['relationship_months'] as num?)?.toInt(),
       examinerName: json['examiner_name'] as String?,
       examinerAddress: json['examiner_address'] as String?,
+      ageManuallyEdited: json['age_manually_edited'] as bool? ?? false,
+      contentVersion: json['content_version'] as String?,
+      completionStatus: parsedCompletion,
+      familiarizationCompleted: json['familiarization_completed'] as bool?,
+      trainingCompleted: json['training_completed'] as bool?,
+      currentItemIndex: (json['current_item_index'] as num?)?.toInt(),
+      trainingResponses: parsedTraining,
+      itemResponses: parsedItems,
       subscaleResults: parsedSubscales,
       compositeResult: parsedComposite,
       createdAt: created,
@@ -1083,6 +1242,14 @@ class AssessmentRecord extends Equatable {
     relationshipMonths,
     examinerName,
     examinerAddress,
+    ageManuallyEdited,
+    contentVersion,
+    completionStatus,
+    familiarizationCompleted,
+    trainingCompleted,
+    currentItemIndex,
+    trainingResponses,
+    itemResponses,
     subscaleResults,
     compositeResult,
     createdAt,

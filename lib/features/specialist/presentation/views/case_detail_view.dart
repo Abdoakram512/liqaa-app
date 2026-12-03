@@ -10,6 +10,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/yasser_design_tokens.dart';
 import '../../../../core/widgets/phonological_background.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/secondary_button.dart';
 import '../../../../core/widgets/yasser_buttons.dart';
 import '../../../../core/widgets/yasser_surface_card.dart';
 import '../../../../core/widgets/yasser_text_field.dart';
@@ -129,6 +130,8 @@ class _CaseDetailViewState extends State<CaseDetailView> {
           caseName: form.caseName,
           assessmentDate: form.assessmentDate,
           birthDate: form.birthDate,
+          chronologicalAge: form.chronologicalAge,
+          ageManuallyEdited: form.ageManuallyEdited,
           gender: form.gender,
           caseType: form.caseType,
           caseTypeDetail: form.caseTypeDetail,
@@ -165,6 +168,7 @@ class _CaseDetailViewState extends State<CaseDetailView> {
             clearBirthDate: form.birthDate == null,
             chronologicalAge: form.chronologicalAge,
             clearChronologicalAge: form.chronologicalAge == null,
+            ageManuallyEdited: form.ageManuallyEdited,
             gender: form.gender,
             clearGender: form.gender == null,
             caseType: form.caseType,
@@ -820,6 +824,47 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                 _detailRow(
                   'عنوان الفاحص',
                   activeAssessment.examinerAddress ?? 'غير مسجل',
+                ),
+                SizedBox(height: 12.h),
+                Wrap(
+                  spacing: 10.w,
+                  runSpacing: 8.h,
+                  children: [
+                    SizedBox(
+                      width: 250.w,
+                      child: PrimaryButton(
+                        label:
+                            activeAssessment.completionStatus ==
+                                AssessmentCompletionStatus.inProgress
+                            ? 'متابعة المقياس الفرعي الأول (${activeAssessment.itemResponses?.where((r) => r.isConfirmedScored).length ?? 0}/18)'
+                            : activeAssessment.completionStatus ==
+                                  AssessmentCompletionStatus.completed
+                            ? 'مراجعة المقياس الفرعي الأول'
+                            : 'بدء المقياس الفرعي الأول',
+                        icon: const Icon(Icons.assignment_turned_in_outlined),
+                        onPressed: () => context.push(
+                          AppRoutes.specialistSubscale1Path(
+                            item.id,
+                            assessmentId: activeAssessment.id,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 210.w,
+                      child: SecondaryButton(
+                        label: 'فتح عالم ياسر للحالة',
+                        icon: const Icon(Icons.public_rounded),
+                        onPressed: () => context.push(
+                          AppRoutes.specialistWorldPath(
+                            caseId: item.id,
+                            caseName: item.childName,
+                            assessmentId: activeAssessment.id,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

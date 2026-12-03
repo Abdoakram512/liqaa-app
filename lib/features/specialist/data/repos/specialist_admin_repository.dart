@@ -1,0 +1,199 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../../../authentication/data/models/specialist_application.dart';
+import '../../../authentication/data/models/user_model.dart';
+
+abstract class SpecialistCallableClient {
+  Future<Map<String, dynamic>> call(
+    String functionName,
+    Map<String, dynamic> data,
+  );
+}
+
+class SpecialistAdminException implements Exception {
+  final String message;
+
+  const SpecialistAdminException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class DioSpecialistCallableClient implements SpecialistCallableClient {
+  final Dio _dio;
+  final FirebaseAuth? _auth;
+  final String projectId;
+  final String region;
+
+  const DioSpecialistCallableClient({
+    required Dio dio,
+    FirebaseAuth? auth,
+    this.projectId = 'liqaa-app-49f38',
+    this.region = 'us-central1',
+  }) : _dio = dio,
+       _auth = auth;
+
+  @override
+  Future<Map<String, dynamic>> call(
+    String functionName,
+    Map<String, dynamic> data,
+  ) async {
+    final user = _auth?.currentUser;
+    final idToken = user != null ? await user.getIdToken() : null;
+    if (idToken == null || idToken.isEmpty) {
+      throw const SpecialistAdminException(
+        'انتهت جلسة التحقق أو لا تتوفر صلاحية اتصال حية بالخادم.',
+      );
+    }
+
+    final url = 'https://$region-$projectId.cloudfunctions.net/$functionName';
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        url,
+        data: <String, dynamic>{'data': data},
+        options: Options(
+          headers: <String, String>{
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $idToken',
+          },
+        ),
+      );
+      final body = response.data ?? const <String, dynamic>{};
+      final rawResult = body['result'];
+      if (rawResult is Map<String, dynamic>) {
+        return rawResult;
+      }
+      if (rawResult is Map) {
+        return rawResult.cast<String, dynamic>();
+      }
+      return const <String, dynamic>{};
+    } on DioException catch (e) {
+      final serverMessage = e.response?.data is Map
+          ? ((e.response!.data as Map)['error'] is Map
+                ? ((e.response!.data as Map)['error'] as Map)['message']
+                      ?.toString()
+                : null)
+          : null;
+      throw SpecialistAdminException(
+        serverMessage ??
+            'تعذر تنفيذ طلب الإدارة السحابي (قد تكون الدالة غير منشورة بعد على المشروع).',
+      );
+    }
+  }
+}
+
+class SpecialistAdminRepository {
+  final FirebaseFirestore? _firestore;
+  final SpecialistCallableClient _callableClient;
+
+  const SpecialistAdminRepository({
+    required FirebaseFirestore? firestore,
+    required SpecialistCallableClient callableClient,
+  }) : _firestore = firestore,
+       _callableClient = callableClient;
+
+  FirebaseFirestore _requireFirestore() {
+    final db = _firestore;
+    if (db == null) {
+      throw const SpecialistAdminException('خدمة Firestore غير مهيأة حاليًا.');
+    }
+    return db;
+  }
+
+  Future<SpecialistApplication?> getOwnApplication(String uid) async {
+    final db = _firestore;
+    if (db == null || uid.trim().isEmpty) return null;
+    final doc = await db
+        .collection('specialist_applications')
+        .doc(uid)
+        .get(const GetOptions(source: Source.serverAndCache));
+    final data = doc.data();
+    if (!doc.exists || data == null) return null;
+    return SpecialistApplication.fromJson(data, documentId: doc.id);
+  }
+
+  Future<SpecialistApplication> saveApplicationDraft(
+    SpecialistApplication application,
+  ) => _writeOwnApplication(application, submitNow: false);
+
+  Future<SpecialistApplication> submitOrResubmitApplication(
+    SpecialistApplication application,
+  ) => _writeOwnApplication(application, submitNow: true);
+
+  Future<SpecialistApplication> _writeOwnApplication(
+    SpecialistApplication application, {
+    required bool submitNow,
+  }) async {
+    final db = _requireFirestore();
+    final ref = db.collection('specialist_applications').doc(application.uid);
+    final existing = await ref.get(const GetOptions(source: Source.server));
+    if (!existing.exists) {
+      await ref.set(application.toApplicantCreateMap(submitNow: submitNow));
+    } else {
+      await ref.update(application.toApplicantUpdateMap(submitNow: submitNow));
+    }
+    final refreshed = await ref.get(const GetOptions(source: Source.server));
+    final refreshedData = refreshed.data();
+    if (refreshedData != null) {
+      return SpecialistApplication.fromJson(
+        refreshedData,
+        documentId: refreshed.id,
+      );
+    }
+    return application.copyWith(
+      status: submitNow
+          ? SpecialistApplicationStatus.pending
+          : SpecialistApplicationStatus.incomplete,
+      clearRejectionReason: true,
+      submittedAt: submitNow ? DateTime.now() : null,
+      updatedAt: DateTime.now(),
+    );
+  }
+
+  Future<List<SpecialistApplication>> listApplications() async {
+    final db = _requireFirestore();
+    final snapshot = await db
+        .collection('specialist_applications')
+        .orderBy('updated_at', descending: true)
+        .get(const GetOptions(source: Source.server));
+    return snapshot.docs
+        .map(
+          (doc) =>
+              SpecialistApplication.fromJson(doc.data(), documentId: doc.id),
+        )
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> reviewApplication({
+    required String targetUid,
+    required String decision,
+    String? reason,
+  }) {
+    return _callableClient.call(
+      'reviewSpecialistApplication',
+      <String, dynamic>{
+        'targetUid': targetUid,
+        'decision': decision,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> createOrInviteSpecialist({
+    required String name,
+    required String email,
+    String? organization,
+    String? specialty,
+  }) {
+    return _callableClient.call('createOrInviteSpecialist', <String, dynamic>{
+      'name': name.trim(),
+      'email': email.trim(),
+      if (organization != null && organization.trim().isNotEmpty)
+        'organization': organization.trim(),
+      if (specialty != null && specialty.trim().isNotEmpty)
+        'specialty': specialty.trim(),
+    });
+  }
+}

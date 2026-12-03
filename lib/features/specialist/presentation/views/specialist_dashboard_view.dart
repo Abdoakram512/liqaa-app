@@ -85,6 +85,8 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
             caseName: createdCase.childName,
             assessmentDate: form.assessmentDate ?? DateTime.now(),
             birthDate: form.birthDate,
+            chronologicalAge: form.chronologicalAge,
+            ageManuallyEdited: form.ageManuallyEdited,
             gender: form.gender,
             caseType: form.caseType,
             caseTypeDetail: form.caseTypeDetail,

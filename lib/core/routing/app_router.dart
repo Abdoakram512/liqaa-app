@@ -13,6 +13,8 @@ import '../../features/activities/presentation/views/mystery_sound_boxes_game_vi
 import '../../features/activities/presentation/views/repeat_after_yasser_game_view.dart';
 import '../../features/activities/presentation/views/sound_detective_game_view.dart';
 import '../../features/activities/presentation/widgets/activity_session_scaffold.dart';
+import '../../features/assessment/presentation/cubits/subscale1_cubit.dart';
+import '../../features/assessment/presentation/views/subscale1_assessment_view.dart';
 import '../../features/ai_lab/cubits/ai_lab_cubit.dart';
 import '../../features/ai_lab/views/ai_benchmark_lab_view.dart';
 import '../../features/ai_lab/views/ai_lab_hub_view.dart';
@@ -41,14 +43,18 @@ import '../../features/home/presentation/views/child_home_view.dart';
 import '../../features/onboarding/presentation/views/onboarding_view.dart';
 import '../../features/pronunciation_game/cubits/pronunciation_game_cubit.dart';
 import '../../features/pronunciation_game/views/pronunciation_game_view.dart';
+import '../../features/specialist/data/models/specialist_models.dart';
 import '../../features/specialist/presentation/cubits/specialist_cubit.dart';
+import '../../features/specialist/presentation/views/admin_specialist_review_view.dart';
 import '../../features/specialist/presentation/views/case_detail_view.dart';
+import '../../features/specialist/presentation/views/specialist_application_view.dart';
 import '../../features/specialist/presentation/views/specialist_dashboard_view.dart';
 import '../../features/splash/presentation/views/splash_view.dart';
 import '../../features/world/data/models/world_models.dart';
 import '../../features/world/presentation/cubits/child_world_cubit.dart';
 import '../../features/world/presentation/views/adventure_detail_view.dart';
 import '../../features/world/presentation/views/profile_setup_view.dart';
+import '../../features/world/presentation/views/world_map_view.dart';
 import '../ai/models/pronunciation_assessment.dart';
 import '../ai/pronunciation_repository.dart';
 import '../audio/yasser_audio_coordinator.dart';
@@ -162,6 +168,24 @@ abstract final class AppRouter {
           key: state.pageKey,
           child: const ChildHomeView(),
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.world,
+        name: 'world',
+        pageBuilder: (context, state) {
+          final qp = state.uri.queryParameters;
+          return YasserPageTransitions.warmPortal(
+            key: state.pageKey,
+            child: BlocProvider<ChildWorldCubit>.value(
+              value: sl<ChildWorldCubit>(),
+              child: WorldMapView(
+                caseId: qp['caseId'],
+                caseName: qp['caseName'],
+                assessmentId: qp['assessmentId'],
+              ),
+            ),
+          );
+        },
       ),
 
       // Optional Privacy-Conscious Child Customization & Multi-Profile Setup
@@ -281,7 +305,26 @@ abstract final class AppRouter {
         },
       ),
 
-      // Specialist Clinical Workspace & Case Detail
+      // Specialist Clinical Workspace, Application Gate, & Admin Review
+      GoRoute(
+        path: AppRoutes.specialistApplication,
+        name: 'specialistApplication',
+        pageBuilder: (context, state) => YasserPageTransitions.specialistCalm(
+          key: state.pageKey,
+          child: BlocProvider<AuthCubit>(
+            create: (_) => sl<AuthCubit>(),
+            child: const SpecialistApplicationView(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.adminSpecialists,
+        name: 'adminSpecialists',
+        pageBuilder: (context, state) => YasserPageTransitions.specialistCalm(
+          key: state.pageKey,
+          child: const AdminSpecialistReviewView(),
+        ),
+      ),
       GoRoute(
         path: AppRoutes.specialistDashboard,
         name: 'specialistDashboard',
@@ -303,6 +346,89 @@ abstract final class AppRouter {
             child: BlocProvider<SpecialistCubit>.value(
               value: sl<SpecialistCubit>(),
               child: CaseDetailView(caseId: caseId),
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.specialistSubscale1,
+        name: 'specialistSubscale1',
+        pageBuilder: (context, state) {
+          final caseId = state.pathParameters['caseId'] ?? '';
+          final assessmentId = state.uri.queryParameters['assessmentId'];
+          final specialistCubit = sl<SpecialistCubit>();
+          final targetCase = specialistCubit.state.caseById(caseId);
+          final assessments = specialistCubit.state.assessmentsForCase(caseId);
+          final AssessmentRecord initialAssessment =
+              assessments
+                  .where((a) => assessmentId != null && a.id == assessmentId)
+                  .firstOrNull ??
+              assessments.firstOrNull ??
+              AssessmentRecord(
+                id: 'assess_${DateTime.now().microsecondsSinceEpoch}',
+                caseId: caseId,
+                caseName: targetCase?.childName ?? 'حالة جديدة',
+                assessmentDate: DateTime.now(),
+                birthDate: targetCase?.birthDate,
+                chronologicalAge: targetCase?.birthDate != null
+                    ? ChronologicalAge.calculate(
+                        birthDate: targetCase!.birthDate!,
+                        assessmentDate: DateTime.now(),
+                      )
+                    : null,
+                gender: targetCase?.gender,
+                caseType: targetCase?.caseType,
+                caseTypeDetail: targetCase?.caseTypeDetail,
+                subscaleResults: SubscaleResultEntry.emptyDefaults(),
+                createdAt: DateTime.now(),
+                updatedAt: DateTime.now(),
+              );
+
+          return YasserPageTransitions.activityLaunch(
+            key: state.pageKey,
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider<SpecialistCubit>.value(value: specialistCubit),
+                BlocProvider<Subscale1Cubit>(
+                  create: (_) => Subscale1Cubit(
+                    initialAssessment: initialAssessment,
+                    specialistCubit: specialistCubit,
+                    acousticObserver: sl.isRegistered<PronunciationRepository>()
+                        ? (item) async {
+                            final repo = sl<PronunciationRepository>();
+                            final coordinator =
+                                sl.isRegistered<YasserAudioCoordinator>()
+                                ? sl<YasserAudioCoordinator>()
+                                : null;
+                            await coordinator?.enterRecordingSession();
+                            final owner = 'subscale1_${item.itemId}';
+                            try {
+                              await repo.recorder.startOwnedRecording(owner);
+                              await Future<void>.delayed(
+                                const Duration(milliseconds: 2200),
+                              );
+                              final wavBytes = await repo.recorder
+                                  .stopOwnedRecording(owner);
+                              final obs = await repo.observeAcousticUtterance(
+                                rawAudioBytes: wavBytes,
+                              );
+                              return obs.displaySummaryAr;
+                            } catch (e) {
+                              return 'تعذر التقاط المايك ($e)';
+                            } finally {
+                              coordinator?.exitRecordingSession(
+                                playStopChime: false,
+                              );
+                            }
+                          }
+                        : null,
+                  ),
+                ),
+              ],
+              child: Subscale1AssessmentView(
+                caseId: caseId,
+                caseName: targetCase?.childName ?? initialAssessment.caseName,
+              ),
             ),
           );
         },

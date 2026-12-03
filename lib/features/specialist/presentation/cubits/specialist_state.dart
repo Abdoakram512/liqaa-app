@@ -10,6 +10,7 @@ class SpecialistState extends Equatable {
   final Map<String, List<SpecialistNoteEntry>> notesByCase;
   final List<SpecialistActivityAssignment> allAssignments;
   final List<AssessmentRecord> allAssessments;
+  final Map<String, AssessmentSyncState> assessmentSyncStates;
   final String searchQuery;
   final CaseStatus? statusFilter;
   final String? errorMessage;
@@ -22,6 +23,7 @@ class SpecialistState extends Equatable {
     this.notesByCase = const {},
     this.allAssignments = const [],
     this.allAssessments = const [],
+    this.assessmentSyncStates = const {},
     this.searchQuery = '',
     this.statusFilter,
     this.errorMessage,
@@ -68,6 +70,9 @@ class SpecialistState extends Equatable {
       allAssessments.where((a) => a.caseId == caseId).toList()
         ..sort((a, b) => b.assessmentDate.compareTo(a.assessmentDate));
 
+  AssessmentSyncState syncStateForAssessment(String assessmentId) =>
+      assessmentSyncStates[assessmentId] ?? AssessmentSyncState.cloudConfirmed;
+
   SpecialistActivityAssignment? activeAssignmentForProfile(String profileId) {
     for (final a in allAssignments) {
       if (a.isActive && a.childProfileId == profileId) return a;
@@ -90,6 +95,7 @@ class SpecialistState extends Equatable {
     Map<String, List<SpecialistNoteEntry>>? notesByCase,
     List<SpecialistActivityAssignment>? allAssignments,
     List<AssessmentRecord>? allAssessments,
+    Map<String, AssessmentSyncState>? assessmentSyncStates,
     String? searchQuery,
     CaseStatus? statusFilter,
     bool clearStatusFilter = false,
@@ -104,6 +110,7 @@ class SpecialistState extends Equatable {
       notesByCase: notesByCase ?? this.notesByCase,
       allAssignments: allAssignments ?? this.allAssignments,
       allAssessments: allAssessments ?? this.allAssessments,
+      assessmentSyncStates: assessmentSyncStates ?? this.assessmentSyncStates,
       searchQuery: searchQuery ?? this.searchQuery,
       statusFilter: clearStatusFilter
           ? null
@@ -121,6 +128,7 @@ class SpecialistState extends Equatable {
     notesByCase,
     allAssignments,
     allAssessments,
+    assessmentSyncStates,
     searchQuery,
     statusFilter,
     errorMessage,

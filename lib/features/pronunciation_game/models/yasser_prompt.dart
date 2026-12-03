@@ -189,6 +189,11 @@ class YasserPrompt {
     'st06': 4563,
     'st07': 4289,
     'st08': 4362,
+    'map01': 4320,
+    'map02': 4480,
+    'map03': 4880,
+    'map04': 5120,
+    'map05': 4480,
   };
 
   /// Maps vocabulary word IDs and Adventure Book aliases to their bundled
@@ -228,6 +233,11 @@ class YasserPrompt {
     'word_zerafa': 'ev26',
     'word_hodhod': 'ev27',
     'word_farasha': 'ev28',
+    'map_welcome_word_awareness': 'map01',
+    'map_coming_soon_cue': 'map02',
+    's1_intro_friendly': 'map03',
+    's1_training_to_scored': 'map04',
+    's1_completion_praise': 'map05',
   };
 
   /// Returns the bundled relative AssetSource path for any of the 150 script

@@ -49,4 +49,46 @@ void main() {
       '/forgot-password',
     );
   });
+
+  test('specialist applicant and admin routes enforce claim boundaries', () {
+    final pendingSpecialist = UserModel(
+      id: 'p1',
+      name: 'Pending Spec',
+      email: 'p@example.invalid',
+      role: UserRole.child,
+      requestedRole: UserRole.specialist,
+      applicationStatus: SpecialistApplicationStatus.pending,
+      createdAt: DateTime(2026),
+    );
+    expect(
+      authRedirect(Uri.parse('/specialist'), pendingSpecialist),
+      '/specialist/application',
+    );
+    expect(
+      authRedirect(Uri.parse('/specialist/application'), pendingSpecialist),
+      null,
+    );
+    expect(
+      authRedirect(Uri.parse('/admin/specialists'), pendingSpecialist),
+      '/home',
+    );
+    expect(
+      authRedirect(
+        Uri.parse('/specialist/application'),
+        user(UserRole.specialist),
+      ),
+      '/specialist',
+    );
+    expect(
+      authRedirect(Uri.parse('/admin/specialists'), user(UserRole.specialist)),
+      '/specialist',
+    );
+    expect(
+      authRedirect(Uri.parse('/admin/specialists'), user(UserRole.admin)),
+      null,
+    );
+    expect(postAuthRouteForUser(pendingSpecialist), '/specialist/application');
+    expect(postAuthRouteForUser(user(UserRole.specialist)), '/specialist');
+    expect(postAuthRouteForUser(user(UserRole.admin)), '/admin/specialists');
+  });
 }

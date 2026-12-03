@@ -49,6 +49,8 @@ class SpecialistLocalRepository implements SpecialistRepository {
   String get _notesKey => _scope('yasser_specialist_notes_v1');
   String get _assignmentsKey => _scope('yasser_specialist_assignments_v2');
   String get _assessmentsKey => _scope('yasser_specialist_assessments_v1');
+  String get _assessmentDraftsKey =>
+      _scope('yasser_specialist_assessment_drafts_v1');
 
   final SharedPreferences _prefs;
   final String? accountId;
@@ -298,5 +300,36 @@ class SpecialistLocalRepository implements SpecialistRepository {
     }
     await _writeList(_assessmentsKey, all, (a) => a.toJson());
     return assessment;
+  }
+
+  Future<List<AssessmentRecord>> getAssessmentDrafts({String? caseId}) async {
+    final all = _readList(_assessmentDraftsKey, AssessmentRecord.fromJson);
+    if (caseId == null) return all;
+    return all.where((d) => d.caseId == caseId).toList();
+  }
+
+  Future<AssessmentRecord?> getAssessmentDraft(String assessmentId) async {
+    final all = _readList(_assessmentDraftsKey, AssessmentRecord.fromJson);
+    for (final item in all) {
+      if (item.id == assessmentId) return item;
+    }
+    return null;
+  }
+
+  Future<void> saveAssessmentDraft(AssessmentRecord draft) async {
+    final all = _readList(_assessmentDraftsKey, AssessmentRecord.fromJson);
+    final idx = all.indexWhere((d) => d.id == draft.id);
+    if (idx >= 0) {
+      all[idx] = draft;
+    } else {
+      all.add(draft);
+    }
+    await _writeList(_assessmentDraftsKey, all, (d) => d.toJson());
+  }
+
+  Future<void> clearAssessmentDraft(String assessmentId) async {
+    final all = _readList(_assessmentDraftsKey, AssessmentRecord.fromJson)
+      ..removeWhere((d) => d.id == assessmentId);
+    await _writeList(_assessmentDraftsKey, all, (d) => d.toJson());
   }
 }
