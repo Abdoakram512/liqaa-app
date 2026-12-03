@@ -9,6 +9,7 @@ class SpecialistState extends Equatable {
   final List<PronunciationAttemptRecord> allAttempts;
   final Map<String, List<SpecialistNoteEntry>> notesByCase;
   final List<SpecialistActivityAssignment> allAssignments;
+  final List<AssessmentRecord> allAssessments;
   final String searchQuery;
   final CaseStatus? statusFilter;
   final String? errorMessage;
@@ -20,6 +21,7 @@ class SpecialistState extends Equatable {
     this.allAttempts = const [],
     this.notesByCase = const {},
     this.allAssignments = const [],
+    this.allAssessments = const [],
     this.searchQuery = '',
     this.statusFilter,
     this.errorMessage,
@@ -35,7 +37,8 @@ class SpecialistState extends Equatable {
       final inName = c.childName.toLowerCase().contains(q);
       final inPhone = (c.guardianPhone ?? '').toLowerCase().contains(q);
       final inPhonemes = c.targetPhonemes.any((p) => p.contains(q));
-      return inName || inPhone || inPhonemes;
+      final inCaseDetail = (c.caseTypeDetail ?? '').toLowerCase().contains(q);
+      return inName || inPhone || inPhonemes || inCaseDetail;
     }).toList();
   }
 
@@ -61,6 +64,10 @@ class SpecialistState extends Equatable {
   List<SpecialistActivityAssignment> assignmentsForCase(String caseId) =>
       allAssignments.where((a) => a.caseId == caseId).toList();
 
+  List<AssessmentRecord> assessmentsForCase(String caseId) =>
+      allAssessments.where((a) => a.caseId == caseId).toList()
+        ..sort((a, b) => b.assessmentDate.compareTo(a.assessmentDate));
+
   SpecialistActivityAssignment? activeAssignmentForProfile(String profileId) {
     for (final a in allAssignments) {
       if (a.isActive && a.childProfileId == profileId) return a;
@@ -82,6 +89,7 @@ class SpecialistState extends Equatable {
     List<PronunciationAttemptRecord>? allAttempts,
     Map<String, List<SpecialistNoteEntry>>? notesByCase,
     List<SpecialistActivityAssignment>? allAssignments,
+    List<AssessmentRecord>? allAssessments,
     String? searchQuery,
     CaseStatus? statusFilter,
     bool clearStatusFilter = false,
@@ -95,6 +103,7 @@ class SpecialistState extends Equatable {
       allAttempts: allAttempts ?? this.allAttempts,
       notesByCase: notesByCase ?? this.notesByCase,
       allAssignments: allAssignments ?? this.allAssignments,
+      allAssessments: allAssessments ?? this.allAssessments,
       searchQuery: searchQuery ?? this.searchQuery,
       statusFilter: clearStatusFilter
           ? null
@@ -111,6 +120,7 @@ class SpecialistState extends Equatable {
     allAttempts,
     notesByCase,
     allAssignments,
+    allAssessments,
     searchQuery,
     statusFilter,
     errorMessage,

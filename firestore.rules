@@ -34,6 +34,10 @@ service cloud.firestore {
           'specialist_uid',
           'child_name',
           'age_years',
+          'birth_date',
+          'gender',
+          'case_type',
+          'case_type_detail',
           'guardian_phone',
           'target_phonemes',
           'clinical_notes',
@@ -56,11 +60,97 @@ service cloud.firestore {
         && d.id is string && d.id == caseId && d.id.size() > 0 && d.id.size() <= 128
         && d.specialist_uid is string && d.specialist_uid == specialistUid
         && d.child_name is string && d.child_name.trim().size() > 0 && d.child_name.size() <= 120
-        && d.age_years is int && d.age_years >= 1 && d.age_years <= 25
+        && d.age_years is int && d.age_years >= 0 && d.age_years <= 150
+        && (!('birth_date' in d) || d.birth_date == null || d.birth_date is timestamp)
+        && (!('gender' in d) || d.gender == null || d.gender in ['male', 'female'])
+        && (!('case_type' in d) || d.case_type == null || d.case_type in ['normal', 'withDisability'])
+        && (!('case_type_detail' in d) || d.case_type_detail == null || (d.case_type_detail is string && d.case_type_detail.size() <= 200))
         && (d.guardian_phone == null || (d.guardian_phone is string && d.guardian_phone.size() <= 40))
         && d.target_phonemes is list && d.target_phonemes.size() <= 30
         && (d.clinical_notes == null || (d.clinical_notes is string && d.clinical_notes.size() <= 4000))
         && d.status in ['active', 'followUp', 'completed', 'archived']
+        && d.created_at is timestamp
+        && d.updated_at is timestamp;
+    }
+
+    function validAssessment(specialistUid, caseId, assessmentId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'id',
+          'case_id',
+          'specialist_uid',
+          'case_name',
+          'assessment_date',
+          'birth_date',
+          'chronological_age',
+          'gender',
+          'case_type',
+          'case_type_detail',
+          'respondent_name',
+          'respondent_address',
+          'relationship_days',
+          'relationship_months',
+          'examiner_name',
+          'examiner_address',
+          'subscale_results',
+          'composite_result',
+          'created_at',
+          'updated_at'
+        ])
+        && d.keys().hasAll([
+          'id',
+          'case_id',
+          'specialist_uid',
+          'case_name',
+          'assessment_date',
+          'birth_date',
+          'chronological_age',
+          'gender',
+          'case_type',
+          'case_type_detail',
+          'respondent_name',
+          'respondent_address',
+          'relationship_days',
+          'relationship_months',
+          'examiner_name',
+          'examiner_address',
+          'subscale_results',
+          'composite_result',
+          'created_at',
+          'updated_at'
+        ])
+        && d.id is string && d.id == assessmentId && d.id.size() > 0 && d.id.size() <= 128
+        && d.case_id is string && d.case_id == caseId
+        && d.specialist_uid is string && d.specialist_uid == specialistUid
+        && d.case_name is string && d.case_name.trim().size() > 0 && d.case_name.size() <= 120
+        && d.assessment_date is timestamp
+        && (d.birth_date == null || d.birth_date is timestamp)
+        && (d.chronological_age == null || (
+          d.chronological_age is map
+          && d.chronological_age.keys().hasOnly(['years', 'months', 'days'])
+          && d.chronological_age.keys().hasAll(['years', 'months', 'days'])
+          && d.chronological_age.years is int && d.chronological_age.years >= 0 && d.chronological_age.years <= 150
+          && d.chronological_age.months is int && d.chronological_age.months >= 0 && d.chronological_age.months <= 11
+          && d.chronological_age.days is int && d.chronological_age.days >= 0 && d.chronological_age.days <= 31
+        ))
+        && (d.gender == null || d.gender in ['male', 'female'])
+        && (d.case_type == null || d.case_type in ['normal', 'withDisability'])
+        && (d.case_type_detail == null || (d.case_type_detail is string && d.case_type_detail.size() <= 200))
+        && (d.respondent_name == null || (d.respondent_name is string && d.respondent_name.size() <= 120))
+        && (d.respondent_address == null || (d.respondent_address is string && d.respondent_address.size() <= 240))
+        && (d.relationship_days == null || (d.relationship_days is int && d.relationship_days >= 0 && d.relationship_days <= 36600))
+        && (d.relationship_months == null || (d.relationship_months is int && d.relationship_months >= 0 && d.relationship_months <= 1200))
+        && (d.examiner_name == null || (d.examiner_name is string && d.examiner_name.size() <= 120))
+        && (d.examiner_address == null || (d.examiner_address is string && d.examiner_address.size() <= 240))
+        && d.subscale_results is list && d.subscale_results.size() <= 4
+        && d.composite_result is map
+        && d.composite_result.keys().hasOnly([
+          'subscale_weighted_scores',
+          'sum_weighted_scores',
+          'percentile_rank',
+          'composite_awareness_index',
+          'mastery_level'
+        ])
         && d.created_at is timestamp
         && d.updated_at is timestamp;
     }
@@ -233,6 +323,19 @@ service cloud.firestore {
         allow get, list: if isApprovedSpecialist(specialistUid);
         allow create, update: if isApprovedSpecialist(specialistUid)
           && validAssignment(specialistUid, caseId, assignmentId);
+        allow delete: if isApprovedSpecialist(specialistUid);
+      }
+
+      match /assessments/{assessmentId} {
+        allow get, list: if isApprovedSpecialist(specialistUid);
+        allow create: if isApprovedSpecialist(specialistUid)
+          && validAssessment(specialistUid, caseId, assessmentId)
+          && request.resource.data.created_at == request.time
+          && request.resource.data.updated_at == request.time;
+        allow update: if isApprovedSpecialist(specialistUid)
+          && validAssessment(specialistUid, caseId, assessmentId)
+          && request.resource.data.created_at == resource.data.created_at
+          && request.resource.data.updated_at == request.time;
         allow delete: if isApprovedSpecialist(specialistUid);
       }
     }

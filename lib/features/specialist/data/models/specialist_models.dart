@@ -33,11 +33,104 @@ enum CaseStatus {
   };
 }
 
+enum CaseGender {
+  male,
+  female;
+
+  String get arabicLabel => switch (this) {
+    CaseGender.male => 'ذكر',
+    CaseGender.female => 'أنثى',
+  };
+}
+
+enum CaseClassification {
+  normal,
+  withDisability;
+
+  String get arabicLabel => switch (this) {
+    CaseClassification.normal => 'عادي',
+    CaseClassification.withDisability => 'ذو إعاقة',
+  };
+}
+
+/// Calendar-based chronological age components (`يوم / شهر / سنة`).
+class ChronologicalAge extends Equatable {
+  final int years;
+  final int months;
+  final int days;
+
+  const ChronologicalAge({
+    required this.years,
+    required this.months,
+    required this.days,
+  });
+
+  String get formattedArabic => '$years سنة • $months شهر • $days يوم';
+
+  /// Calculates calendar chronological age from [birthDate] to [assessmentDate]
+  /// using Gregorian calendar month/day stepping (no approximate /365 or /30).
+  /// Returns `null` if [assessmentDate] precedes [birthDate].
+  static ChronologicalAge? calculate({
+    required DateTime birthDate,
+    required DateTime assessmentDate,
+  }) {
+    final birth = DateTime.utc(birthDate.year, birthDate.month, birthDate.day);
+    final assess = DateTime.utc(
+      assessmentDate.year,
+      assessmentDate.month,
+      assessmentDate.day,
+    );
+    if (assess.isBefore(birth)) return null;
+
+    var monthsTotal =
+        (assess.year - birth.year) * 12 + (assess.month - birth.month);
+    var anchor = _addCalendarMonths(birth, monthsTotal);
+    if (anchor.isAfter(assess)) {
+      monthsTotal -= 1;
+      anchor = _addCalendarMonths(birth, monthsTotal);
+    }
+    final years = monthsTotal ~/ 12;
+    final months = monthsTotal % 12;
+    final days = assess.difference(anchor).inDays;
+    return ChronologicalAge(years: years, months: months, days: days);
+  }
+
+  static DateTime _addCalendarMonths(DateTime base, int monthsToAdd) {
+    final total = (base.year * 12 + (base.month - 1)) + monthsToAdd;
+    final targetYear = total ~/ 12;
+    final targetMonth = (total % 12) + 1;
+    final maxDay = DateTime.utc(targetYear, targetMonth + 1, 0).day;
+    final targetDay = base.day <= maxDay ? base.day : maxDay;
+    return DateTime.utc(targetYear, targetMonth, targetDay);
+  }
+
+  Map<String, dynamic> toJson() => {
+    'years': years,
+    'months': months,
+    'days': days,
+  };
+
+  factory ChronologicalAge.fromJson(Map<String, dynamic> json) {
+    return ChronologicalAge(
+      years: (json['years'] as num?)?.toInt() ?? 0,
+      months: (json['months'] as num?)?.toInt() ?? 0,
+      days: (json['days'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  @override
+  List<Object?> get props => [years, months, days];
+}
+
 class SpecialistCase extends Equatable {
   final String id;
   final String? specialistUid;
   final String childName;
   final int ageYears;
+  final DateTime? birthDate;
+  final CaseGender? gender;
+  final CaseClassification? caseType;
+  final String? caseTypeDetail;
   final String? guardianPhone;
   final List<String> targetPhonemes;
   final String clinicalNotes;
@@ -50,6 +143,10 @@ class SpecialistCase extends Equatable {
     this.specialistUid,
     required this.childName,
     required this.ageYears,
+    this.birthDate,
+    this.gender,
+    this.caseType,
+    this.caseTypeDetail,
     this.guardianPhone,
     required this.targetPhonemes,
     this.clinicalNotes = '',
@@ -62,6 +159,14 @@ class SpecialistCase extends Equatable {
     String? specialistUid,
     String? childName,
     int? ageYears,
+    DateTime? birthDate,
+    bool clearBirthDate = false,
+    CaseGender? gender,
+    bool clearGender = false,
+    CaseClassification? caseType,
+    bool clearCaseType = false,
+    String? caseTypeDetail,
+    bool clearCaseTypeDetail = false,
     String? guardianPhone,
     List<String>? targetPhonemes,
     String? clinicalNotes,
@@ -73,6 +178,12 @@ class SpecialistCase extends Equatable {
       specialistUid: specialistUid ?? this.specialistUid,
       childName: childName ?? this.childName,
       ageYears: ageYears ?? this.ageYears,
+      birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
+      gender: clearGender ? null : (gender ?? this.gender),
+      caseType: clearCaseType ? null : (caseType ?? this.caseType),
+      caseTypeDetail: clearCaseTypeDetail
+          ? null
+          : (caseTypeDetail ?? this.caseTypeDetail),
       guardianPhone: guardianPhone ?? this.guardianPhone,
       targetPhonemes: targetPhonemes ?? this.targetPhonemes,
       clinicalNotes: clinicalNotes ?? this.clinicalNotes,
@@ -87,6 +198,10 @@ class SpecialistCase extends Equatable {
     if (specialistUid != null) 'specialist_uid': specialistUid,
     'child_name': childName,
     'age_years': ageYears,
+    if (birthDate != null) 'birth_date': birthDate!.toIso8601String(),
+    if (gender != null) 'gender': gender!.name,
+    if (caseType != null) 'case_type': caseType!.name,
+    if (caseTypeDetail != null) 'case_type_detail': caseTypeDetail,
     'guardian_phone': guardianPhone,
     'target_phonemes': targetPhonemes,
     'clinical_notes': clinicalNotes,
@@ -100,6 +215,10 @@ class SpecialistCase extends Equatable {
     'specialist_uid': ownerUid,
     'child_name': childName,
     'age_years': ageYears,
+    'birth_date': birthDate != null ? Timestamp.fromDate(birthDate!) : null,
+    'gender': gender?.name,
+    'case_type': caseType?.name,
+    'case_type_detail': caseTypeDetail,
     'guardian_phone': guardianPhone,
     'target_phonemes': targetPhonemes,
     'clinical_notes': clinicalNotes,
@@ -113,6 +232,10 @@ class SpecialistCase extends Equatable {
     'specialist_uid': ownerUid,
     'child_name': childName,
     'age_years': ageYears,
+    'birth_date': birthDate != null ? Timestamp.fromDate(birthDate!) : null,
+    'gender': gender?.name,
+    'case_type': caseType?.name,
+    'case_type_detail': caseTypeDetail,
     'guardian_phone': guardianPhone,
     'target_phonemes': targetPhonemes,
     'clinical_notes': clinicalNotes,
@@ -129,6 +252,17 @@ class SpecialistCase extends Equatable {
       (s) => s.name == statusName,
       orElse: () => CaseStatus.active,
     );
+    final genderName = json['gender'] as String?;
+    final parsedGender = genderName == null
+        ? null
+        : CaseGender.values.where((g) => g.name == genderName).firstOrNull;
+    final typeName = json['case_type'] as String?;
+    final parsedType = typeName == null
+        ? null
+        : CaseClassification.values
+              .where((t) => t.name == typeName)
+              .firstOrNull;
+
     final created = _parseDateTime(json['created_at']);
     final updated = _parseDateTime(json['updated_at'], fallback: created);
 
@@ -138,7 +272,11 @@ class SpecialistCase extends Equatable {
           : (documentId ?? ''),
       specialistUid: json['specialist_uid'] as String?,
       childName: json['child_name'] as String? ?? '',
-      ageYears: (json['age_years'] as num?)?.toInt() ?? 5,
+      ageYears: (json['age_years'] as num?)?.toInt() ?? 0,
+      birthDate: _parseOptionalDateTime(json['birth_date']),
+      gender: parsedGender,
+      caseType: parsedType,
+      caseTypeDetail: json['case_type_detail'] as String?,
       guardianPhone: json['guardian_phone'] as String?,
       targetPhonemes: List<String>.from(
         (json['target_phonemes'] as List<dynamic>?) ?? const <String>[],
@@ -156,6 +294,10 @@ class SpecialistCase extends Equatable {
     specialistUid,
     childName,
     ageYears,
+    birthDate,
+    gender,
+    caseType,
+    caseTypeDetail,
     guardianPhone,
     targetPhonemes,
     clinicalNotes,
@@ -491,5 +633,459 @@ class SpecialistActivityAssignment extends Equatable {
     assignedGameTypes,
     isActive,
     createdAt,
+  ];
+}
+
+enum PhonologicalSubscaleKey {
+  wordRecognition(1, 'word_recognition', 'تعرف الكلمة وتمييز الأصوات'),
+  syllableAwareness(2, 'syllable_awareness', 'الوعي بالمقاطع'),
+  rhymeAlliteration(3, 'rhyme_alliteration', 'الوعي بالسجع والجناس'),
+  phonemicAwareness(4, 'phonemic_awareness', 'الوعي الفونيمي');
+
+  final int number;
+  final String storageKey;
+  final String arabicTitle;
+
+  const PhonologicalSubscaleKey(this.number, this.storageKey, this.arabicTitle);
+}
+
+/// Row model for Section 1 (`القسم الأول: أداء الطفل على المقاييس الفرعية`).
+///
+/// Unavailable or uncompleted scores remain `null` and are never converted to `0`.
+class SubscaleResultEntry extends Equatable {
+  final PhonologicalSubscaleKey subscale;
+  final int? rawScore;
+  final String? percentileRank;
+  final int? tScore;
+  final int? weightedScore;
+
+  const SubscaleResultEntry({
+    required this.subscale,
+    this.rawScore,
+    this.percentileRank,
+    this.tScore,
+    this.weightedScore,
+  });
+
+  bool get hasAnyScore =>
+      rawScore != null ||
+      (percentileRank != null && percentileRank!.isNotEmpty) ||
+      tScore != null ||
+      weightedScore != null;
+
+  static List<SubscaleResultEntry> emptyDefaults() => [
+    for (final key in PhonologicalSubscaleKey.values)
+      SubscaleResultEntry(subscale: key),
+  ];
+
+  Map<String, dynamic> toJson() => {
+    'subscale_key': subscale.storageKey,
+    'raw_score': rawScore,
+    'percentile_rank': percentileRank,
+    't_score': tScore,
+    'weighted_score': weightedScore,
+  };
+
+  factory SubscaleResultEntry.fromJson(Map<String, dynamic> json) {
+    final keyStr = json['subscale_key'] as String? ?? '';
+    final matched = PhonologicalSubscaleKey.values.firstWhere(
+      (k) => k.storageKey == keyStr,
+      orElse: () => PhonologicalSubscaleKey.wordRecognition,
+    );
+    return SubscaleResultEntry(
+      subscale: matched,
+      rawScore: (json['raw_score'] as num?)?.toInt(),
+      percentileRank: json['percentile_rank'] as String?,
+      tScore: (json['t_score'] as num?)?.toInt(),
+      weightedScore: (json['weighted_score'] as num?)?.toInt(),
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    subscale,
+    rawScore,
+    percentileRank,
+    tScore,
+    weightedScore,
+  ];
+}
+
+/// Section 2 (`القسم الثاني: الأداء المركب`) values.
+///
+/// Uncomputed values remain `null`; no derived composite calculation is assumed.
+class CompositePerformanceResult extends Equatable {
+  final Map<String, int?> subscaleWeightedScores;
+  final int? sumWeightedScores;
+  final String? percentileRank;
+  final int? compositeAwarenessIndex;
+  final String? masteryLevel;
+
+  const CompositePerformanceResult({
+    this.subscaleWeightedScores = const {},
+    this.sumWeightedScores,
+    this.percentileRank,
+    this.compositeAwarenessIndex,
+    this.masteryLevel,
+  });
+
+  bool get hasValidCompositeIndicator => compositeAwarenessIndex != null;
+
+  Map<String, dynamic> toJson() => {
+    'subscale_weighted_scores': {
+      for (final k in PhonologicalSubscaleKey.values)
+        k.storageKey: subscaleWeightedScores[k.storageKey],
+    },
+    'sum_weighted_scores': sumWeightedScores,
+    'percentile_rank': percentileRank,
+    'composite_awareness_index': compositeAwarenessIndex,
+    'mastery_level': masteryLevel,
+  };
+
+  factory CompositePerformanceResult.fromJson(Map<String, dynamic> json) {
+    final rawMap =
+        json['subscale_weighted_scores'] as Map<String, dynamic>? ?? const {};
+    return CompositePerformanceResult(
+      subscaleWeightedScores: {
+        for (final k in PhonologicalSubscaleKey.values)
+          k.storageKey: (rawMap[k.storageKey] as num?)?.toInt(),
+      },
+      sumWeightedScores: (json['sum_weighted_scores'] as num?)?.toInt(),
+      percentileRank: json['percentile_rank'] as String?,
+      compositeAwarenessIndex: (json['composite_awareness_index'] as num?)
+          ?.toInt(),
+      masteryLevel: json['mastery_level'] as String?,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    subscaleWeightedScores,
+    sumWeightedScores,
+    percentileRank,
+    compositeAwarenessIndex,
+    masteryLevel,
+  ];
+}
+
+class AwarenessInterpretationBand extends Equatable {
+  final String indexRangeLabel;
+  final String levelLabel;
+  final String description;
+
+  const AwarenessInterpretationBand({
+    required this.indexRangeLabel,
+    required this.levelLabel,
+    required this.description,
+  });
+
+  @override
+  List<Object?> get props => [indexRangeLabel, levelLabel, description];
+}
+
+/// Original Section 3 (`القسم الثالث: الدليل الإرشادي لتفسير الدرجات`).
+const List<AwarenessInterpretationBand> kAwarenessInterpretationGuide = [
+  AwarenessInterpretationBand(
+    indexRangeLabel: 'أقل من 98',
+    levelLabel: 'المستوى الأول (منخفض)',
+    description: 'يتطلب دعمًا كبيرًا للغاية',
+  ),
+  AwarenessInterpretationBand(
+    indexRangeLabel: '98- 110',
+    levelLabel: 'المستوى الثاني (متوسط/ عادي)',
+    description: 'يتطلب دعمًا أقل',
+  ),
+  AwarenessInterpretationBand(
+    indexRangeLabel: '111 فأكثر',
+    levelLabel: 'المستوى الثالث (مرتفع)',
+    description: 'يتطلب حد أدنى من الدعم',
+  ),
+];
+
+/// Evaluates the original interpretation band ONLY for a valid composite
+/// awareness indicator (`مؤشر مستوى الوعي/ الدرجة المركبة`).
+/// Returns `null` when [compositeAwarenessIndex] is `null`.
+AwarenessInterpretationBand? interpretCompositeAwarenessIndex(
+  int? compositeAwarenessIndex,
+) {
+  if (compositeAwarenessIndex == null) return null;
+  if (compositeAwarenessIndex < 98) return kAwarenessInterpretationGuide[0];
+  if (compositeAwarenessIndex <= 110) return kAwarenessInterpretationGuide[1];
+  return kAwarenessInterpretationGuide[2];
+}
+
+/// Separate per-evaluation assessment record preserving intake metadata
+/// as recorded at the time of that specific evaluation alongside result tables.
+class AssessmentRecord extends Equatable {
+  final String id;
+  final String caseId;
+  final String? specialistUid;
+  final String caseName;
+  final DateTime assessmentDate;
+  final DateTime? birthDate;
+  final ChronologicalAge? chronologicalAge;
+  final CaseGender? gender;
+  final CaseClassification? caseType;
+  final String? caseTypeDetail;
+  final String? respondentName;
+  final String? respondentAddress;
+  final int? relationshipDays;
+  final int? relationshipMonths;
+  final String? examinerName;
+  final String? examinerAddress;
+  final List<SubscaleResultEntry> subscaleResults;
+  final CompositePerformanceResult compositeResult;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const AssessmentRecord({
+    required this.id,
+    required this.caseId,
+    this.specialistUid,
+    required this.caseName,
+    required this.assessmentDate,
+    this.birthDate,
+    this.chronologicalAge,
+    this.gender,
+    this.caseType,
+    this.caseTypeDetail,
+    this.respondentName,
+    this.respondentAddress,
+    this.relationshipDays,
+    this.relationshipMonths,
+    this.examinerName,
+    this.examinerAddress,
+    List<SubscaleResultEntry>? subscaleResults,
+    this.compositeResult = const CompositePerformanceResult(),
+    required this.createdAt,
+    required this.updatedAt,
+  }) : subscaleResults = subscaleResults ?? const [];
+
+  List<SubscaleResultEntry> get normalizedSubscaleResults {
+    if (subscaleResults.isEmpty) return SubscaleResultEntry.emptyDefaults();
+    final byKey = {for (final r in subscaleResults) r.subscale: r};
+    return [
+      for (final k in PhonologicalSubscaleKey.values)
+        byKey[k] ?? SubscaleResultEntry(subscale: k),
+    ];
+  }
+
+  AssessmentRecord copyWith({
+    String? specialistUid,
+    String? caseName,
+    DateTime? assessmentDate,
+    DateTime? birthDate,
+    bool clearBirthDate = false,
+    ChronologicalAge? chronologicalAge,
+    bool clearChronologicalAge = false,
+    CaseGender? gender,
+    bool clearGender = false,
+    CaseClassification? caseType,
+    bool clearCaseType = false,
+    String? caseTypeDetail,
+    bool clearCaseTypeDetail = false,
+    String? respondentName,
+    String? respondentAddress,
+    int? relationshipDays,
+    bool clearRelationshipDays = false,
+    int? relationshipMonths,
+    bool clearRelationshipMonths = false,
+    String? examinerName,
+    String? examinerAddress,
+    List<SubscaleResultEntry>? subscaleResults,
+    CompositePerformanceResult? compositeResult,
+    DateTime? updatedAt,
+  }) {
+    return AssessmentRecord(
+      id: id,
+      caseId: caseId,
+      specialistUid: specialistUid ?? this.specialistUid,
+      caseName: caseName ?? this.caseName,
+      assessmentDate: assessmentDate ?? this.assessmentDate,
+      birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
+      chronologicalAge: clearChronologicalAge
+          ? null
+          : (chronologicalAge ?? this.chronologicalAge),
+      gender: clearGender ? null : (gender ?? this.gender),
+      caseType: clearCaseType ? null : (caseType ?? this.caseType),
+      caseTypeDetail: clearCaseTypeDetail
+          ? null
+          : (caseTypeDetail ?? this.caseTypeDetail),
+      respondentName: respondentName ?? this.respondentName,
+      respondentAddress: respondentAddress ?? this.respondentAddress,
+      relationshipDays: clearRelationshipDays
+          ? null
+          : (relationshipDays ?? this.relationshipDays),
+      relationshipMonths: clearRelationshipMonths
+          ? null
+          : (relationshipMonths ?? this.relationshipMonths),
+      examinerName: examinerName ?? this.examinerName,
+      examinerAddress: examinerAddress ?? this.examinerAddress,
+      subscaleResults: subscaleResults ?? this.subscaleResults,
+      compositeResult: compositeResult ?? this.compositeResult,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'case_id': caseId,
+    if (specialistUid != null) 'specialist_uid': specialistUid,
+    'case_name': caseName,
+    'assessment_date': assessmentDate.toIso8601String(),
+    'birth_date': birthDate?.toIso8601String(),
+    'chronological_age': chronologicalAge?.toJson(),
+    'gender': gender?.name,
+    'case_type': caseType?.name,
+    'case_type_detail': caseTypeDetail,
+    'respondent_name': respondentName,
+    'respondent_address': respondentAddress,
+    'relationship_days': relationshipDays,
+    'relationship_months': relationshipMonths,
+    'examiner_name': examinerName,
+    'examiner_address': examinerAddress,
+    'subscale_results': normalizedSubscaleResults
+        .map((e) => e.toJson())
+        .toList(),
+    'composite_result': compositeResult.toJson(),
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
+  };
+
+  Map<String, dynamic> toFirestoreCreate(String ownerUid) => {
+    'id': id,
+    'case_id': caseId,
+    'specialist_uid': ownerUid,
+    'case_name': caseName,
+    'assessment_date': Timestamp.fromDate(assessmentDate),
+    'birth_date': birthDate != null ? Timestamp.fromDate(birthDate!) : null,
+    'chronological_age': chronologicalAge?.toJson(),
+    'gender': gender?.name,
+    'case_type': caseType?.name,
+    'case_type_detail': caseTypeDetail,
+    'respondent_name': respondentName,
+    'respondent_address': respondentAddress,
+    'relationship_days': relationshipDays,
+    'relationship_months': relationshipMonths,
+    'examiner_name': examinerName,
+    'examiner_address': examinerAddress,
+    'subscale_results': normalizedSubscaleResults
+        .map((e) => e.toJson())
+        .toList(),
+    'composite_result': compositeResult.toJson(),
+    'created_at': FieldValue.serverTimestamp(),
+    'updated_at': FieldValue.serverTimestamp(),
+  };
+
+  Map<String, dynamic> toFirestoreUpdate(String ownerUid) => {
+    'id': id,
+    'case_id': caseId,
+    'specialist_uid': ownerUid,
+    'case_name': caseName,
+    'assessment_date': Timestamp.fromDate(assessmentDate),
+    'birth_date': birthDate != null ? Timestamp.fromDate(birthDate!) : null,
+    'chronological_age': chronologicalAge?.toJson(),
+    'gender': gender?.name,
+    'case_type': caseType?.name,
+    'case_type_detail': caseTypeDetail,
+    'respondent_name': respondentName,
+    'respondent_address': respondentAddress,
+    'relationship_days': relationshipDays,
+    'relationship_months': relationshipMonths,
+    'examiner_name': examinerName,
+    'examiner_address': examinerAddress,
+    'subscale_results': normalizedSubscaleResults
+        .map((e) => e.toJson())
+        .toList(),
+    'composite_result': compositeResult.toJson(),
+    'updated_at': FieldValue.serverTimestamp(),
+  };
+
+  factory AssessmentRecord.fromJson(
+    Map<String, dynamic> json, {
+    String? documentId,
+  }) {
+    final genderName = json['gender'] as String?;
+    final parsedGender = genderName == null
+        ? null
+        : CaseGender.values.where((g) => g.name == genderName).firstOrNull;
+    final typeName = json['case_type'] as String?;
+    final parsedType = typeName == null
+        ? null
+        : CaseClassification.values
+              .where((t) => t.name == typeName)
+              .firstOrNull;
+
+    final rawAge = json['chronological_age'];
+    final parsedAge = rawAge is Map<String, dynamic>
+        ? ChronologicalAge.fromJson(rawAge)
+        : null;
+
+    final rawSubscales = json['subscale_results'] as List<dynamic>?;
+    final parsedSubscales = rawSubscales
+        ?.whereType<Map<String, dynamic>>()
+        .map(SubscaleResultEntry.fromJson)
+        .toList();
+
+    final rawComposite = json['composite_result'];
+    final parsedComposite = rawComposite is Map<String, dynamic>
+        ? CompositePerformanceResult.fromJson(rawComposite)
+        : const CompositePerformanceResult();
+
+    final created = _parseDateTime(json['created_at']);
+    final updated = _parseDateTime(json['updated_at'], fallback: created);
+
+    return AssessmentRecord(
+      id: (json['id'] as String?)?.isNotEmpty == true
+          ? json['id'] as String
+          : (documentId ?? ''),
+      caseId: json['case_id'] as String? ?? '',
+      specialistUid: json['specialist_uid'] as String?,
+      caseName: json['case_name'] as String? ?? '',
+      assessmentDate: _parseDateTime(
+        json['assessment_date'],
+        fallback: created,
+      ),
+      birthDate: _parseOptionalDateTime(json['birth_date']),
+      chronologicalAge: parsedAge,
+      gender: parsedGender,
+      caseType: parsedType,
+      caseTypeDetail: json['case_type_detail'] as String?,
+      respondentName: json['respondent_name'] as String?,
+      respondentAddress: json['respondent_address'] as String?,
+      relationshipDays: (json['relationship_days'] as num?)?.toInt(),
+      relationshipMonths: (json['relationship_months'] as num?)?.toInt(),
+      examinerName: json['examiner_name'] as String?,
+      examinerAddress: json['examiner_address'] as String?,
+      subscaleResults: parsedSubscales,
+      compositeResult: parsedComposite,
+      createdAt: created,
+      updatedAt: updated,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    id,
+    caseId,
+    specialistUid,
+    caseName,
+    assessmentDate,
+    birthDate,
+    chronologicalAge,
+    gender,
+    caseType,
+    caseTypeDetail,
+    respondentName,
+    respondentAddress,
+    relationshipDays,
+    relationshipMonths,
+    examinerName,
+    examinerAddress,
+    subscaleResults,
+    compositeResult,
+    createdAt,
+    updatedAt,
   ];
 }

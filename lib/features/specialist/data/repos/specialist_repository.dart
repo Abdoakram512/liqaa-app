@@ -37,6 +37,9 @@ abstract class SpecialistRepository {
     SpecialistActivityAssignment assignment,
   );
   Future<void> deleteAssignment(String assignmentId);
+
+  Future<List<AssessmentRecord>> getAssessments({String? caseId});
+  Future<AssessmentRecord> saveAssessment(AssessmentRecord assessment);
 }
 
 class SpecialistLocalRepository implements SpecialistRepository {
@@ -45,6 +48,7 @@ class SpecialistLocalRepository implements SpecialistRepository {
   String get _attemptsKey => _scope('yasser_specialist_attempts_v1');
   String get _notesKey => _scope('yasser_specialist_notes_v1');
   String get _assignmentsKey => _scope('yasser_specialist_assignments_v2');
+  String get _assessmentsKey => _scope('yasser_specialist_assessments_v1');
 
   final SharedPreferences _prefs;
   final String? accountId;
@@ -129,12 +133,15 @@ class SpecialistLocalRepository implements SpecialistRepository {
     )..removeWhere((a) => a.caseId == caseId);
     final notes = _readList(_notesKey, SpecialistNoteEntry.fromJson)
       ..removeWhere((n) => n.caseId == caseId);
+    final assessments = _readList(_assessmentsKey, AssessmentRecord.fromJson)
+      ..removeWhere((a) => a.caseId == caseId);
 
     await Future.wait([
       _writeList(_casesKey, cases, (c) => c.toJson()),
       _writeList(_sessionsKey, sessions, (s) => s.toJson()),
       _writeList(_attemptsKey, attempts, (a) => a.toJson()),
       _writeList(_notesKey, notes, (n) => n.toJson()),
+      _writeList(_assessmentsKey, assessments, (a) => a.toJson()),
     ]);
   }
 
@@ -268,5 +275,28 @@ class SpecialistLocalRepository implements SpecialistRepository {
       SpecialistActivityAssignment.fromJson,
     )..removeWhere((a) => a.id == assignmentId);
     await _writeList(_assignmentsKey, all, (a) => a.toJson());
+  }
+
+  @override
+  Future<List<AssessmentRecord>> getAssessments({String? caseId}) async {
+    final all = _readList(_assessmentsKey, AssessmentRecord.fromJson);
+    final filtered = caseId == null
+        ? all
+        : all.where((a) => a.caseId == caseId).toList();
+    filtered.sort((a, b) => b.assessmentDate.compareTo(a.assessmentDate));
+    return filtered;
+  }
+
+  @override
+  Future<AssessmentRecord> saveAssessment(AssessmentRecord assessment) async {
+    final all = _readList(_assessmentsKey, AssessmentRecord.fromJson);
+    final idx = all.indexWhere((a) => a.id == assessment.id);
+    if (idx >= 0) {
+      all[idx] = assessment;
+    } else {
+      all.add(assessment);
+    }
+    await _writeList(_assessmentsKey, all, (a) => a.toJson());
+    return assessment;
   }
 }

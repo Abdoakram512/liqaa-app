@@ -62,7 +62,13 @@ class FirestoreSpecialistRepository implements SpecialistRepository {
 
   @override
   Future<void> deleteCase(String caseId) async {
-    for (final sub in const ['notes', 'sessions', 'attempts', 'assignments']) {
+    for (final sub in const [
+      'notes',
+      'sessions',
+      'attempts',
+      'assignments',
+      'assessments',
+    ]) {
       final snap = await _subcollection(caseId, sub).get();
       for (final d in snap.docs) {
         await d.reference.delete();
@@ -220,6 +226,33 @@ class FirestoreSpecialistRepository implements SpecialistRepository {
         return;
       }
     }
+  }
+
+  @override
+  Future<List<AssessmentRecord>> getAssessments({String? caseId}) async {
+    final list = await _readCaseSubcollection(
+      caseId: caseId,
+      subcollectionName: 'assessments',
+      fromJson: (data) => AssessmentRecord.fromJson(data),
+    );
+    list.sort((a, b) => b.assessmentDate.compareTo(a.assessmentDate));
+    return list;
+  }
+
+  @override
+  Future<AssessmentRecord> saveAssessment(AssessmentRecord assessment) async {
+    final docRef = _subcollection(
+      assessment.caseId,
+      'assessments',
+    ).doc(assessment.id);
+    final existing = await docRef.get();
+    if (!existing.exists) {
+      await docRef.set(assessment.toFirestoreCreate(_specialistUid));
+    } else {
+      await docRef.update(assessment.toFirestoreUpdate(_specialistUid));
+    }
+    await _touchCaseUpdatedAt(assessment.caseId);
+    return assessment.copyWith(specialistUid: _specialistUid);
   }
 
   Future<List<T>> _readCaseSubcollection<T>({

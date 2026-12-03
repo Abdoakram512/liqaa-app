@@ -16,6 +16,8 @@ import 'package:liqaa_app/features/specialist/data/repos/specialist_repository.d
 import 'package:liqaa_app/features/specialist/presentation/cubits/specialist_cubit.dart';
 import 'package:liqaa_app/features/specialist/presentation/views/case_detail_view.dart';
 import 'package:liqaa_app/features/specialist/presentation/views/specialist_dashboard_view.dart';
+import 'package:liqaa_app/features/specialist/presentation/widgets/assessment_form_sheet.dart';
+import 'package:liqaa_app/features/specialist/presentation/widgets/assessment_result_tables.dart';
 import 'package:liqaa_app/features/specialist/presentation/widgets/case_form_sheet.dart';
 
 class MockFirestore extends Mock implements FirebaseFirestore {}
@@ -187,6 +189,7 @@ void main() {
         'sessions',
         'attempts',
         'assignments',
+        'assessments',
       ]) {
         final subCol = MockCollection();
         when(() => caseDoc.collection(sub)).thenReturn(subCol);
@@ -268,7 +271,186 @@ void main() {
       expect(cubit.state.isLoading, isFalse);
       expect(cubit.state.errorMessage, isNotNull);
     });
+
+    test(
+      'separate assessments preserve earlier assessment intake & results independently',
+      () async {
+        final repo = _FakeRemoteSpecialistRepository();
+        final cubit = SpecialistCubit(repo);
+        addTearDown(cubit.close);
+
+        final createdCase = await cubit.createCase(
+          childName: 'طارق عماد',
+          birthDate: DateTime.utc(2020, 2, 29),
+          gender: CaseGender.male,
+          caseType: CaseClassification.withDisability,
+          caseTypeDetail: 'مكتوب بجانب خيار الإعاقة',
+          targetPhonemes: const ['س'],
+        );
+
+        final firstAssess = await cubit.createAssessment(
+          caseId: createdCase.id,
+          caseName: 'طارق عماد',
+          assessmentDate: DateTime.utc(2024, 2, 29),
+          birthDate: createdCase.birthDate,
+          gender: createdCase.gender,
+          caseType: createdCase.caseType,
+          caseTypeDetail: createdCase.caseTypeDetail,
+          respondentName: 'والدة الحالة',
+          respondentAddress: 'الجيزة',
+          relationshipDays: 10,
+          relationshipMonths: 48,
+          examinerName: 'أ. هدى',
+          examinerAddress: 'المركز الأول',
+        );
+
+        final secondAssess = await cubit.createAssessment(
+          caseId: createdCase.id,
+          caseName: 'طارق عماد',
+          assessmentDate: DateTime.utc(2026, 3, 1),
+          birthDate: createdCase.birthDate,
+          gender: createdCase.gender,
+          caseType: CaseClassification.normal,
+          respondentName: 'والد الحالة',
+          respondentAddress: 'القاهرة',
+          relationshipDays: 5,
+          relationshipMonths: 72,
+          examinerName: 'د. كريم',
+          examinerAddress: 'المركز الثاني',
+        );
+
+        await cubit.updateAssessment(
+          secondAssess.copyWith(examinerAddress: 'المركز المحدث'),
+        );
+
+        final all = cubit.state.assessmentsForCase(createdCase.id);
+        expect(all.length, 2);
+        final keptFirst = all.firstWhere((a) => a.id == firstAssess.id);
+        final updatedSecond = all.firstWhere((a) => a.id == secondAssess.id);
+
+        expect(
+          keptFirst.chronologicalAge,
+          const ChronologicalAge(years: 4, months: 0, days: 0),
+        );
+        expect(keptFirst.respondentName, 'والدة الحالة');
+        expect(keptFirst.relationshipDays, 10);
+        expect(keptFirst.relationshipMonths, 48);
+        expect(keptFirst.examinerName, 'أ. هدى');
+        expect(keptFirst.caseType, CaseClassification.withDisability);
+        expect(keptFirst.caseTypeDetail, 'مكتوب بجانب خيار الإعاقة');
+
+        expect(
+          updatedSecond.chronologicalAge,
+          const ChronologicalAge(years: 6, months: 0, days: 1),
+        );
+        expect(updatedSecond.examinerAddress, 'المركز المحدث');
+      },
+    );
   });
+
+  group(
+    'Original Assessment Chronological Age, Backward Compatibility & Interpretation Guide',
+    () {
+      test(
+        'calendar chronological age handles leap years, month boundaries, arbitrary ages, and invalid order',
+        () {
+          // Exact leap year anniversary
+          expect(
+            ChronologicalAge.calculate(
+              birthDate: DateTime(2020, 2, 29),
+              assessmentDate: DateTime(2024, 2, 29),
+            ),
+            const ChronologicalAge(years: 4, months: 0, days: 0),
+          );
+          // Month boundary crossing leap February (Jan 31 -> Mar 1)
+          expect(
+            ChronologicalAge.calculate(
+              birthDate: DateTime(2020, 1, 31),
+              assessmentDate: DateTime(2020, 3, 1),
+            ),
+            const ChronologicalAge(years: 0, months: 1, days: 1),
+          );
+          // Month boundary crossing non-leap February (Jan 31 -> Mar 1)
+          expect(
+            ChronologicalAge.calculate(
+              birthDate: DateTime(2021, 1, 31),
+              assessmentDate: DateTime(2021, 3, 1),
+            ),
+            const ChronologicalAge(years: 0, months: 1, days: 1),
+          );
+          // Unsupported age restrictions removed: < 1 year and > 25 years both work
+          expect(
+            ChronologicalAge.calculate(
+              birthDate: DateTime(2026, 1, 10),
+              assessmentDate: DateTime(2026, 4, 15),
+            ),
+            const ChronologicalAge(years: 0, months: 3, days: 5),
+          );
+          expect(
+            ChronologicalAge.calculate(
+              birthDate: DateTime(1998, 5, 10),
+              assessmentDate: DateTime(2026, 9, 20),
+            ),
+            const ChronologicalAge(years: 28, months: 4, days: 10),
+          );
+          // Assessment before birth returns null (invalid date consistency)
+          expect(
+            ChronologicalAge.calculate(
+              birthDate: DateTime(2022, 6, 1),
+              assessmentDate: DateTime(2022, 5, 31),
+            ),
+            isNull,
+          );
+        },
+      );
+
+      test(
+        'older case records deserialize without fabricating missing original intake fields',
+        () {
+          final legacy = SpecialistCase.fromJson({
+            'id': 'legacy_1',
+            'specialist_uid': 'spec_1',
+            'child_name': 'حالة سابقة',
+            'age_years': 6,
+            'guardian_phone': '01011223344',
+            'target_phonemes': ['ر'],
+            'clinical_notes': 'ملاحظة قديمة',
+            'status': 'active',
+            'created_at': '2026-01-01T00:00:00Z',
+            'updated_at': '2026-01-02T00:00:00Z',
+          });
+
+          expect(legacy.birthDate, isNull);
+          expect(legacy.gender, isNull);
+          expect(legacy.caseType, isNull);
+          expect(legacy.caseTypeDetail, isNull);
+          expect(legacy.ageYears, 6);
+        },
+      );
+
+      test('interpretation guide exact boundaries: null, 97, 98, 110, 111', () {
+        expect(interpretCompositeAwarenessIndex(null), isNull);
+
+        final below98 = interpretCompositeAwarenessIndex(97);
+        expect(below98?.indexRangeLabel, 'أقل من 98');
+        expect(below98?.levelLabel, 'المستوى الأول (منخفض)');
+        expect(below98?.description, 'يتطلب دعمًا كبيرًا للغاية');
+
+        final at98 = interpretCompositeAwarenessIndex(98);
+        expect(at98?.indexRangeLabel, '98- 110');
+        expect(at98?.levelLabel, 'المستوى الثاني (متوسط/ عادي)');
+        expect(at98?.description, 'يتطلب دعمًا أقل');
+
+        final at110 = interpretCompositeAwarenessIndex(110);
+        expect(at110?.levelLabel, 'المستوى الثاني (متوسط/ عادي)');
+
+        final at111 = interpretCompositeAwarenessIndex(111);
+        expect(at111?.indexRangeLabel, '111 فأكثر');
+        expect(at111?.levelLabel, 'المستوى الثالث (مرتفع)');
+        expect(at111?.description, 'يتطلب حد أدنى من الدعم');
+      });
+    },
+  );
 
   group('Intake Form Sheet, Dashboard, and Case Detail widgets', () {
     testWidgets(
@@ -343,7 +525,7 @@ void main() {
         );
 
         // Switch back to section 1 and verify entered data persisted, then back to 2
-        await tester.tap(find.text('1. بيانات الطفل'));
+        await tester.tap(find.text('1. بيانات الحالة'));
         await tester.pumpAndSettle();
         expect(find.text('أدم كريم'), findsOneWidget);
 
@@ -449,6 +631,7 @@ void main() {
           ),
           'تم تعديل الملاحظات الإكلينيكية بنجاح',
         );
+        await tester.ensureVisible(find.text('حفظ التعديلات'));
         await tester.tap(find.text('حفظ التعديلات'));
         await tester.pumpAndSettle();
 
@@ -462,12 +645,157 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'AssessmentResultTablesWidget renders original RTL sections, distinguishes empty from 0, and hides band when composite null',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(800, 1200);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final assessment = AssessmentRecord(
+          id: 'a_table_1',
+          caseId: 'c_1',
+          caseName: 'سلمى ياسر',
+          assessmentDate: DateTime(2026, 5, 10),
+          subscaleResults: const [
+            SubscaleResultEntry(
+              subscale: PhonologicalSubscaleKey.wordRecognition,
+              rawScore: 0,
+            ),
+            SubscaleResultEntry(
+              subscale: PhonologicalSubscaleKey.syllableAwareness,
+            ),
+            SubscaleResultEntry(
+              subscale: PhonologicalSubscaleKey.rhymeAlliteration,
+            ),
+            SubscaleResultEntry(
+              subscale: PhonologicalSubscaleKey.phonemicAwareness,
+            ),
+          ],
+          createdAt: DateTime(2026, 5, 10),
+          updatedAt: DateTime(2026, 5, 10),
+        );
+
+        await tester.pumpWidget(
+          ScreenUtilInit(
+            designSize: const Size(390, 844),
+            builder: (context, _) => MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: AssessmentResultTablesWidget(assessment: assessment),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('القسم الأول: أداء الطفل على المقاييس الفرعية'),
+          findsOneWidget,
+        );
+        expect(find.text('تعرف الكلمة وتمييز الأصوات'), findsOneWidget);
+        expect(find.text('الوعي بالمقاطع'), findsOneWidget);
+        expect(find.text('الوعي بالسجع والجناس'), findsOneWidget);
+        expect(find.text('الوعي الفونيمي'), findsOneWidget);
+
+        expect(find.text('القسم الثاني: الأداء المركب'), findsOneWidget);
+        expect(
+          find.text('القسم الثالث: الدليل الإرشادي لتفسير الدرجات'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('القسم الرابع: إرشادات لتطبيق المقياس وتصحيحه'),
+          findsOneWidget,
+        );
+
+        // Actual raw score 0 renders '0', while unassessed scores render '—'
+        expect(find.text('0'), findsOneWidget);
+        expect(find.text('—'), findsWidgets);
+        // No composite indicator -> disclaimer shown, no highlighted band
+        expect(
+          find.textContaining(
+            'لم تتوفر بعد درجة «مؤشر مستوى الوعي/ الدرجة المركبة»',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('المستوى المطابق للمؤشر المركب'),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'assessment_form_sheet blocks assessment date before birth date and submits valid assessment record',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+
+        AssessmentFormResult? captured;
+        final parentCase = SpecialistCase(
+          id: 'p_1',
+          childName: 'مازن وائل',
+          ageYears: 5,
+          birthDate: DateTime(2030, 1, 1), // future birth relative to today
+          targetPhonemes: const ['س'],
+          createdAt: DateTime(2026, 1, 1),
+          updatedAt: DateTime(2026, 1, 1),
+        );
+
+        await tester.pumpWidget(
+          ScreenUtilInit(
+            designSize: const Size(390, 844),
+            builder: (context, _) => MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => ElevatedButton(
+                    onPressed: () {
+                      showAssessmentFormSheet(
+                        ctx,
+                        parentCase: parentCase,
+                        defaultExaminerName: 'أ. سارة',
+                        onSubmit: (r) async {
+                          captured = r;
+                        },
+                      );
+                    },
+                    child: const Text('فتح التقييم'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('فتح التقييم'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('أ. سارة'), findsOneWidget);
+        await tester.ensureVisible(find.text('حفظ التقييم'));
+        await tester.tap(find.text('حفظ التقييم'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('تاريخ التقييم لا يمكن أن يسبق تاريخ الميلاد'),
+          findsOneWidget,
+        );
+        expect(captured, isNull);
+      },
+    );
   });
 }
 
 class _FakeRemoteSpecialistRepository implements SpecialistRepository {
   final Map<String, SpecialistCase> _cases = {};
   final List<SpecialistNoteEntry> _notes = [];
+  final Map<String, AssessmentRecord> _assessments = {};
 
   _FakeRemoteSpecialistRepository({
     List<SpecialistCase> initialCases = const [],
@@ -537,6 +865,22 @@ class _FakeRemoteSpecialistRepository implements SpecialistRepository {
   Future<TrainingSessionRecord> saveSession(
     TrainingSessionRecord session,
   ) async => session;
+
+  @override
+  Future<List<AssessmentRecord>> getAssessments({String? caseId}) async {
+    final all =
+        _assessments.values
+            .where((a) => caseId == null || a.caseId == caseId)
+            .toList()
+          ..sort((a, b) => b.assessmentDate.compareTo(a.assessmentDate));
+    return all;
+  }
+
+  @override
+  Future<AssessmentRecord> saveAssessment(AssessmentRecord assessment) async {
+    _assessments[assessment.id] = assessment;
+    return assessment;
+  }
 }
 
 class _FailingSpecialistRepository implements SpecialistRepository {
@@ -598,4 +942,12 @@ class _FailingSpecialistRepository implements SpecialistRepository {
   Future<TrainingSessionRecord> saveSession(
     TrainingSessionRecord session,
   ) async => throw Exception('Simulated failure');
+
+  @override
+  Future<List<AssessmentRecord>> getAssessments({String? caseId}) async =>
+      throw Exception('Simulated failure');
+
+  @override
+  Future<AssessmentRecord> saveAssessment(AssessmentRecord assessment) async =>
+      throw Exception('Simulated failure');
 }

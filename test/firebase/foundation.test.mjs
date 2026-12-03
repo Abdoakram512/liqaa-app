@@ -170,9 +170,21 @@ test('invalid, unexpected, or tampered fields on specialist cases are rejected',
   await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_name'),
     sampleCase('specA', 'case_bad_name', {child_name: '   '})));
 
-  // Out-of-range age_years
+  // Out-of-range age_years (negative rejected, 0 allowed without unsupported upper/lower age lock)
+  await assertSucceeds(setDoc(doc(specA, 'specialists/specA/cases/case_infant'),
+    sampleCase('specA', 'case_infant', {
+      age_years: 0,
+      gender: 'female',
+      case_type: 'withDisability',
+      case_type_detail: 'تفصيل مدخل من الفاحص',
+      birth_date: new Date('2026-01-15T00:00:00Z'),
+    })));
   await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_age'),
-    sampleCase('specA', 'case_bad_age', {age_years: 0})));
+    sampleCase('specA', 'case_bad_age', {age_years: -1})));
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_gender'),
+    sampleCase('specA', 'case_bad_gender', {gender: 'unknown'})));
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_type'),
+    sampleCase('specA', 'case_bad_type', {case_type: 'other'})));
 
   // Invalid status
   await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_status'),
@@ -219,4 +231,90 @@ test('approved specialist subcollections follow ownership and schema validation'
     created_at: serverTimestamp(),
     extra: 'forbidden',
   }));
+});
+
+const sampleAssessment = (specialistUid, caseId, assessmentId = 'assess_1', overrides = {}) => ({
+  id: assessmentId,
+  case_id: caseId,
+  specialist_uid: specialistUid,
+  case_name: 'سارة أحمد',
+  assessment_date: serverTimestamp(),
+  birth_date: new Date('2020-02-29T00:00:00Z'),
+  chronological_age: {years: 6, months: 9, days: 4},
+  gender: 'female',
+  case_type: 'normal',
+  case_type_detail: null,
+  respondent_name: 'أحمد علي',
+  respondent_address: 'القاهرة',
+  relationship_days: 15,
+  relationship_months: 6,
+  examiner_name: 'د. نور',
+  examiner_address: 'مركز النطق',
+  subscale_results: [
+    {subscale_key: 'word_recognition', raw_score: null, percentile_rank: null, t_score: null, weighted_score: null},
+    {subscale_key: 'syllable_awareness', raw_score: null, percentile_rank: null, t_score: null, weighted_score: null},
+    {subscale_key: 'rhyme_alliteration', raw_score: null, percentile_rank: null, t_score: null, weighted_score: null},
+    {subscale_key: 'phonemic_awareness', raw_score: null, percentile_rank: null, t_score: null, weighted_score: null},
+  ],
+  composite_result: {
+    subscale_weighted_scores: {
+      word_recognition: null,
+      syllable_awareness: null,
+      rhyme_alliteration: null,
+      phonemic_awareness: null,
+    },
+    sum_weighted_scores: null,
+    percentile_rank: null,
+    composite_awareness_index: null,
+    mastery_level: null,
+  },
+  created_at: serverTimestamp(),
+  updated_at: serverTimestamp(),
+  ...overrides,
+});
+
+test('assessment records preserve owner isolation, immutability, and separate history', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+  const specB = env.authenticatedContext('specB', {role: 'specialist'}).firestore();
+  const child = env.authenticatedContext('child1', {role: 'child'}).firestore();
+  const pending = env.authenticatedContext('pendingSpec', {}).firestore();
+
+  await assertSucceeds(setDoc(doc(specA, 'specialists/specA/cases/case_a1'), sampleCase('specA', 'case_a1')));
+
+  const assess1Ref = doc(specA, 'specialists/specA/cases/case_a1/assessments/assess_1');
+  const assess2Ref = doc(specA, 'specialists/specA/cases/case_a1/assessments/assess_2');
+  await assertSucceeds(setDoc(assess1Ref, sampleAssessment('specA', 'case_a1', 'assess_1')));
+  await assertSucceeds(setDoc(assess2Ref, sampleAssessment('specA', 'case_a1', 'assess_2', {
+    respondent_name: 'والدة الحالة',
+    examiner_name: 'أخصائي آخر',
+  })));
+
+  const list = await assertSucceeds(getDocs(collection(specA, 'specialists/specA/cases/case_a1/assessments')));
+  assert.equal(list.docs.length, 2);
+
+  // Update preserves created_at and leaves assess_1 intact when editing assess_2
+  await assertSucceeds(updateDoc(assess2Ref, {
+    examiner_address: 'عيادة محدثة',
+    updated_at: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(assess2Ref, {
+    created_at: new Date('2019-01-01T00:00:00Z'),
+    updated_at: serverTimestamp(),
+  }));
+
+  // Cross-account and role denials
+  await assertFails(getDoc(doc(specB, 'specialists/specA/cases/case_a1/assessments/assess_1')));
+  await assertFails(getDoc(doc(child, 'specialists/specA/cases/case_a1/assessments/assess_1')));
+  await assertFails(setDoc(doc(pending, 'specialists/pendingSpec/cases/c1/assessments/a1'),
+    sampleAssessment('pendingSpec', 'c1', 'a1')));
+
+  // Schema tampering rejected
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_a1/assessments/assess_bad_extra'), {
+    ...sampleAssessment('specA', 'case_a1', 'assess_bad_extra'),
+    injected_role: 'admin',
+  }));
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_a1/assessments/assess_bad_age'),
+    sampleAssessment('specA', 'case_a1', 'assess_bad_age', {
+      chronological_age: {years: -1, months: 0, days: 0},
+    })));
 });

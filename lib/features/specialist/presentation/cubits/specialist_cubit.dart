@@ -30,11 +30,13 @@ class SpecialistCubit extends Cubit<SpecialistState> {
         _repository.getSessions(),
         _repository.getAttempts(),
         _repository.getAssignments(),
+        _repository.getAssessments(),
       ]);
       final cases = results[0] as List<SpecialistCase>;
       final sessions = results[1] as List<TrainingSessionRecord>;
       final attempts = results[2] as List<PronunciationAttemptRecord>;
       final assignments = results[3] as List<SpecialistActivityAssignment>;
+      final assessments = results[4] as List<AssessmentRecord>;
 
       final Map<String, List<SpecialistNoteEntry>> notesMap = {};
       for (final c in cases) {
@@ -50,6 +52,7 @@ class SpecialistCubit extends Cubit<SpecialistState> {
           allAttempts: attempts,
           notesByCase: notesMap,
           allAssignments: assignments,
+          allAssessments: assessments,
         ),
       );
     } catch (e) {
@@ -83,11 +86,13 @@ class SpecialistCubit extends Cubit<SpecialistState> {
         _repository.getSessions(caseId: caseId),
         _repository.getAttempts(caseId: caseId),
         _repository.getAssignments(caseId: caseId),
+        _repository.getAssessments(caseId: caseId),
       ]);
       final notes = details[0] as List<SpecialistNoteEntry>;
       final sessions = details[1] as List<TrainingSessionRecord>;
       final attempts = details[2] as List<PronunciationAttemptRecord>;
       final assignments = details[3] as List<SpecialistActivityAssignment>;
+      final assessments = details[4] as List<AssessmentRecord>;
 
       if (isClosed) return fetched;
       final updatedCases = [
@@ -109,6 +114,10 @@ class SpecialistCubit extends Cubit<SpecialistState> {
         ...assignments,
         ...state.allAssignments.where((a) => a.caseId != caseId),
       ];
+      final updatedAssessments = [
+        ...assessments,
+        ...state.allAssessments.where((a) => a.caseId != caseId),
+      ];
 
       emit(
         state.copyWith(
@@ -118,6 +127,7 @@ class SpecialistCubit extends Cubit<SpecialistState> {
           allAttempts: updatedAttempts,
           notesByCase: updatedNotes,
           allAssignments: updatedAssignments,
+          allAssessments: updatedAssessments,
         ),
       );
       return fetched;
@@ -147,17 +157,34 @@ class SpecialistCubit extends Cubit<SpecialistState> {
 
   Future<SpecialistCase> createCase({
     required String childName,
-    required int ageYears,
+    int? ageYears,
+    DateTime? birthDate,
+    CaseGender? gender,
+    CaseClassification? caseType,
+    String? caseTypeDetail,
     String? guardianPhone,
     required List<String> targetPhonemes,
     String clinicalNotes = '',
     CaseStatus status = CaseStatus.active,
   }) async {
     final now = DateTime.now();
+    final derivedAge = birthDate != null
+        ? (ChronologicalAge.calculate(
+                birthDate: birthDate,
+                assessmentDate: now,
+              )?.years ??
+              0)
+        : (ageYears ?? 0);
     final created = SpecialistCase(
       id: _generateId('case'),
       childName: childName.trim(),
-      ageYears: ageYears,
+      ageYears: derivedAge,
+      birthDate: birthDate,
+      gender: gender,
+      caseType: caseType,
+      caseTypeDetail: caseTypeDetail?.trim().isEmpty == true
+          ? null
+          : caseTypeDetail?.trim(),
       guardianPhone: guardianPhone?.trim().isEmpty == true
           ? null
           : guardianPhone?.trim(),
@@ -184,6 +211,105 @@ class SpecialistCubit extends Cubit<SpecialistState> {
     } catch (e) {
       if (!isClosed) {
         emit(state.copyWith(errorMessage: 'تعذّر حفظ بيانات الحالة: $e'));
+      }
+      rethrow;
+    }
+  }
+
+  Future<AssessmentRecord> createAssessment({
+    required String caseId,
+    required String caseName,
+    required DateTime assessmentDate,
+    DateTime? birthDate,
+    CaseGender? gender,
+    CaseClassification? caseType,
+    String? caseTypeDetail,
+    String? respondentName,
+    String? respondentAddress,
+    int? relationshipDays,
+    int? relationshipMonths,
+    String? examinerName,
+    String? examinerAddress,
+  }) async {
+    final now = DateTime.now();
+    final age = birthDate != null
+        ? ChronologicalAge.calculate(
+            birthDate: birthDate,
+            assessmentDate: assessmentDate,
+          )
+        : null;
+    if (birthDate != null && age == null) {
+      throw ArgumentError(
+        'تاريخ التقييم يجب أن يكون بعد أو مساوياً لتاريخ الميلاد',
+      );
+    }
+    final record = AssessmentRecord(
+      id: _generateId('assess'),
+      caseId: caseId,
+      caseName: caseName.trim(),
+      assessmentDate: assessmentDate,
+      birthDate: birthDate,
+      chronologicalAge: age,
+      gender: gender,
+      caseType: caseType,
+      caseTypeDetail: caseTypeDetail?.trim().isEmpty == true
+          ? null
+          : caseTypeDetail?.trim(),
+      respondentName: respondentName?.trim().isEmpty == true
+          ? null
+          : respondentName?.trim(),
+      respondentAddress: respondentAddress?.trim().isEmpty == true
+          ? null
+          : respondentAddress?.trim(),
+      relationshipDays: relationshipDays,
+      relationshipMonths: relationshipMonths,
+      examinerName: examinerName?.trim().isEmpty == true
+          ? null
+          : examinerName?.trim(),
+      examinerAddress: examinerAddress?.trim().isEmpty == true
+          ? null
+          : examinerAddress?.trim(),
+      subscaleResults: SubscaleResultEntry.emptyDefaults(),
+      compositeResult: const CompositePerformanceResult(),
+      createdAt: now,
+      updatedAt: now,
+    );
+    try {
+      await _repository.saveAssessment(record);
+      await loadCaseById(caseId);
+      return record;
+    } catch (e) {
+      if (!isClosed) {
+        emit(state.copyWith(errorMessage: 'تعذّر حفظ استمارة التقييم: $e'));
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> updateAssessment(AssessmentRecord updated) async {
+    final age = updated.birthDate != null
+        ? ChronologicalAge.calculate(
+            birthDate: updated.birthDate!,
+            assessmentDate: updated.assessmentDate,
+          )
+        : updated.chronologicalAge;
+    if (updated.birthDate != null && age == null) {
+      throw ArgumentError(
+        'تاريخ التقييم يجب أن يكون بعد أو مساوياً لتاريخ الميلاد',
+      );
+    }
+    try {
+      await _repository.saveAssessment(
+        updated.copyWith(
+          chronologicalAge: age,
+          clearChronologicalAge: updated.birthDate == null && age == null,
+          updatedAt: DateTime.now(),
+        ),
+      );
+      await loadCaseById(updated.caseId);
+    } catch (e) {
+      if (!isClosed) {
+        emit(state.copyWith(errorMessage: 'تعذّر تحديث استمارة التقييم: $e'));
       }
       rethrow;
     }

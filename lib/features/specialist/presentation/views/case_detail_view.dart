@@ -13,9 +13,13 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/yasser_buttons.dart';
 import '../../../../core/widgets/yasser_surface_card.dart';
 import '../../../../core/widgets/yasser_text_field.dart';
+import '../../../../app/dependency_injection/service_locator.dart';
+import '../../../authentication/data/repos/auth_repo.dart';
 import '../../data/models/specialist_models.dart';
 import '../cubits/specialist_cubit.dart';
 import '../cubits/specialist_state.dart';
+import '../widgets/assessment_form_sheet.dart';
+import '../widgets/assessment_result_tables.dart';
 import '../widgets/case_form_sheet.dart';
 import '../widgets/case_progress_chart.dart';
 
@@ -32,6 +36,8 @@ class CaseDetailView extends StatefulWidget {
 
 class _CaseDetailViewState extends State<CaseDetailView> {
   final TextEditingController _noteController = TextEditingController();
+  String? _selectedAssessmentId;
+  String? _specialistName;
 
   @override
   void initState() {
@@ -39,6 +45,15 @@ class _CaseDetailViewState extends State<CaseDetailView> {
     final cubit = context.read<SpecialistCubit>();
     if (cubit.state.caseById(widget.caseId) == null) {
       cubit.loadCaseById(widget.caseId);
+    }
+    _loadSpecialistName();
+  }
+
+  Future<void> _loadSpecialistName() async {
+    if (!sl.isRegistered<AuthRepo>()) return;
+    final user = await sl<AuthRepo>().getCurrentUser();
+    if (mounted) {
+      setState(() => _specialistName = user?.name);
     }
   }
 
@@ -74,11 +89,20 @@ class _CaseDetailViewState extends State<CaseDetailView> {
     final result = await showCaseFormSheet(
       context,
       existingCase: item,
+      defaultExaminerName: _specialistName,
       onSubmit: (form) async {
         await context.read<SpecialistCubit>().updateCase(
           item.copyWith(
             childName: form.childName,
             ageYears: form.ageYears,
+            birthDate: form.birthDate,
+            clearBirthDate: form.birthDate == null,
+            gender: form.gender,
+            clearGender: form.gender == null,
+            caseType: form.caseType,
+            clearCaseType: form.caseType == null,
+            caseTypeDetail: form.caseTypeDetail,
+            clearCaseTypeDetail: form.caseTypeDetail == null,
             guardianPhone: form.guardianPhone,
             targetPhonemes: form.targetPhonemes,
             clinicalNotes: form.clinicalNotes,
@@ -89,6 +113,78 @@ class _CaseDetailViewState extends State<CaseDetailView> {
     );
     if (result != null && mounted) {
       showYasserSnackBar(context, message: 'تم تحديث بيانات الحالة بنجاح');
+    }
+  }
+
+  Future<void> _handleCreateAssessment(SpecialistCase item) async {
+    AssessmentRecord? created;
+    final cubit = context.read<SpecialistCubit>();
+    final result = await showAssessmentFormSheet(
+      context,
+      parentCase: item,
+      defaultExaminerName: _specialistName,
+      onSubmit: (form) async {
+        created = await cubit.createAssessment(
+          caseId: item.id,
+          caseName: form.caseName,
+          assessmentDate: form.assessmentDate,
+          birthDate: form.birthDate,
+          gender: form.gender,
+          caseType: form.caseType,
+          caseTypeDetail: form.caseTypeDetail,
+          respondentName: form.respondentName,
+          respondentAddress: form.respondentAddress,
+          relationshipDays: form.relationshipDays,
+          relationshipMonths: form.relationshipMonths,
+          examinerName: form.examinerName,
+          examinerAddress: form.examinerAddress,
+        );
+      },
+    );
+    if (result != null && created != null && mounted) {
+      setState(() => _selectedAssessmentId = created!.id);
+      showYasserSnackBar(context, message: 'تم تسجيل استمارة التقييم بنجاح');
+    }
+  }
+
+  Future<void> _handleEditAssessment(
+    SpecialistCase item,
+    AssessmentRecord assessment,
+  ) async {
+    final result = await showAssessmentFormSheet(
+      context,
+      parentCase: item,
+      existingAssessment: assessment,
+      defaultExaminerName: _specialistName,
+      onSubmit: (form) async {
+        await context.read<SpecialistCubit>().updateAssessment(
+          assessment.copyWith(
+            caseName: form.caseName,
+            assessmentDate: form.assessmentDate,
+            birthDate: form.birthDate,
+            clearBirthDate: form.birthDate == null,
+            chronologicalAge: form.chronologicalAge,
+            clearChronologicalAge: form.chronologicalAge == null,
+            gender: form.gender,
+            clearGender: form.gender == null,
+            caseType: form.caseType,
+            clearCaseType: form.caseType == null,
+            caseTypeDetail: form.caseTypeDetail,
+            clearCaseTypeDetail: form.caseTypeDetail == null,
+            respondentName: form.respondentName,
+            respondentAddress: form.respondentAddress,
+            relationshipDays: form.relationshipDays,
+            clearRelationshipDays: form.relationshipDays == null,
+            relationshipMonths: form.relationshipMonths,
+            clearRelationshipMonths: form.relationshipMonths == null,
+            examinerName: form.examinerName,
+            examinerAddress: form.examinerAddress,
+          ),
+        );
+      },
+    );
+    if (result != null && mounted) {
+      showYasserSnackBar(context, message: 'تم تحديث بيانات التقييم بنجاح');
     }
   }
 
@@ -200,6 +296,13 @@ class _CaseDetailViewState extends State<CaseDetailView> {
               final summary = state.summaryForCase(item.id);
               final attempts = state.attemptsForCase(item.id);
               final notes = state.notesForCase(item.id);
+              final assessments = state.assessmentsForCase(item.id);
+              final activeAssessment = assessments.isEmpty
+                  ? null
+                  : assessments.firstWhere(
+                      (a) => a.id == _selectedAssessmentId,
+                      orElse: () => assessments.first,
+                    );
 
               return CustomScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -365,6 +468,15 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                             );
                           },
                         ),
+                        SizedBox(height: 20.h),
+
+                        // Original Assessment Records & Result Tables
+                        _buildAssessmentsSection(
+                          context,
+                          item: item,
+                          assessments: assessments,
+                          activeAssessment: activeAssessment,
+                        ),
                       ]),
                     ),
                   ),
@@ -447,11 +559,18 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                   children: [
                     Text(item.childName, style: AppTextStyles.headlineMedium),
                     Text(
-                      'العمر: ${item.ageYears} سنوات • الحالة: ${item.status.arabicLabel}',
+                      item.birthDate != null
+                          ? 'تاريخ الميلاد: ${item.birthDate!.day.toString().padLeft(2, '0')} / ${item.birthDate!.month.toString().padLeft(2, '0')} / ${item.birthDate!.year}'
+                          : 'تاريخ الميلاد: غير مسجل${item.ageYears > 0 ? " • العمر المسجل: ${item.ageYears} سنوات" : ""}',
                       style: AppTextStyles.bodySmall,
                     ),
                     Text(
-                      'تواصل ولي الأمر: ${item.guardianPhone?.isNotEmpty == true ? item.guardianPhone : "غير مسجل"}',
+                      'النوع: ${item.gender?.arabicLabel ?? "غير محدد"} • نوع الحالة: ${item.caseType?.arabicLabel ?? "غير محدد"}${item.caseTypeDetail?.isNotEmpty == true ? " (${item.caseTypeDetail})" : ""}',
+                      style: AppTextStyles.labelSmall,
+                    ),
+                    const Divider(color: AppColors.borderSoft, height: 14),
+                    Text(
+                      'بيانات التدريب في تطبيق لقاء — الحالة: ${item.status.arabicLabel} • ولي الأمر: ${item.guardianPhone?.isNotEmpty == true ? item.guardianPhone : "غير مسجل"}',
                       style: AppTextStyles.labelSmall,
                     ),
                     Text(
@@ -553,6 +672,179 @@ class _CaseDetailViewState extends State<CaseDetailView> {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDayMonthYear(DateTime d) {
+    final day = d.day.toString().padLeft(2, '0');
+    final month = d.month.toString().padLeft(2, '0');
+    return '$day / $month / ${d.year}';
+  }
+
+  Widget _buildAssessmentsSection(
+    BuildContext context, {
+    required SpecialistCase item,
+    required List<AssessmentRecord> assessments,
+    required AssessmentRecord? activeAssessment,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'استمارات وتقييمات المقياس',
+                style: AppTextStyles.headlineSmall,
+              ),
+            ),
+            SizedBox(
+              width: 140.w,
+              child: YasserOutlineButton(
+                label: 'تقييم جديد',
+                height: 44,
+                icon: const Icon(
+                  Icons.assignment_add,
+                  color: AppColors.primaryDark,
+                ),
+                onPressed: () => _handleCreateAssessment(item),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 10.h),
+        if (assessments.isEmpty || activeAssessment == null)
+          YasserSurfaceCard(
+            padding: EdgeInsets.all(14.w),
+            radius: AppSpacing.radiusL,
+            lipDepth: 2.5,
+            child: Text(
+              'لم تُسجل استمارة تقييم لهذه الحالة بعد. اضغط على «تقييم جديد» لتسجيل بيانات التقييم الأولي وجداول النتائج.',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          )
+        else ...[
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: [
+              for (int i = 0; i < assessments.length; i++)
+                ChoiceChip(
+                  label: Text(
+                    'تقييم #${assessments.length - i} • ${_formatDayMonthYear(assessments[i].assessmentDate)}',
+                  ),
+                  selected: assessments[i].id == activeAssessment.id,
+                  selectedColor: AppColors.primarySoft,
+                  onSelected: (_) =>
+                      setState(() => _selectedAssessmentId = assessments[i].id),
+                ),
+            ],
+          ),
+          SizedBox(height: 10.h),
+          YasserSurfaceCard(
+            padding: EdgeInsets.all(14.w),
+            radius: AppSpacing.radiusL,
+            lipDepth: 3.0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'بيانات التقييم المسجلة',
+                        style: AppTextStyles.titleSmall.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      tooltip: 'تعديل هذا التقييم',
+                      onPressed: () =>
+                          _handleEditAssessment(item, activeAssessment),
+                    ),
+                  ],
+                ),
+                _detailRow('اسم الحالة', activeAssessment.caseName),
+                _detailRow(
+                  'تاريخ التقييم',
+                  _formatDayMonthYear(activeAssessment.assessmentDate),
+                ),
+                _detailRow(
+                  'تاريخ الميلاد',
+                  activeAssessment.birthDate != null
+                      ? _formatDayMonthYear(activeAssessment.birthDate!)
+                      : 'غير محدد',
+                ),
+                _detailRow(
+                  'العمر الزمني (يوم / شهر / سنة)',
+                  activeAssessment.chronologicalAge?.formattedArabic ??
+                      'غير محدد',
+                ),
+                _detailRow(
+                  'النوع',
+                  activeAssessment.gender?.arabicLabel ?? 'غير محدد',
+                ),
+                _detailRow(
+                  'نوع الحالة',
+                  activeAssessment.caseType == null
+                      ? 'غير محدد'
+                      : '${activeAssessment.caseType!.arabicLabel}${activeAssessment.caseTypeDetail?.isNotEmpty == true ? " — ${activeAssessment.caseTypeDetail}" : ""}',
+                ),
+                const Divider(color: AppColors.borderSoft, height: 14),
+                _detailRow(
+                  'اسم القائم بالاستجابة',
+                  activeAssessment.respondentName ?? 'غير مسجل',
+                ),
+                _detailRow(
+                  'عنوانه',
+                  activeAssessment.respondentAddress ?? 'غير مسجل',
+                ),
+                _detailRow(
+                  'على علاقة بالحالة منذ (يوم / شهر)',
+                  (activeAssessment.relationshipDays == null &&
+                          activeAssessment.relationshipMonths == null)
+                      ? 'غير مسجل'
+                      : '${activeAssessment.relationshipDays ?? 0} يوم / ${activeAssessment.relationshipMonths ?? 0} شهر',
+                ),
+                const Divider(color: AppColors.borderSoft, height: 14),
+                _detailRow(
+                  'اسم الفاحص',
+                  activeAssessment.examinerName ?? 'غير مسجل',
+                ),
+                _detailRow(
+                  'عنوان الفاحص',
+                  activeAssessment.examinerAddress ?? 'غير مسجل',
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 12.h),
+          AssessmentResultTablesWidget(assessment: activeAssessment),
+        ],
+      ],
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 3.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$label: ',
+            style: AppTextStyles.labelSmall.copyWith(
+              fontWeight: FontWeight.w800,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          Expanded(child: Text(value, style: AppTextStyles.labelSmall)),
         ],
       ),
     );

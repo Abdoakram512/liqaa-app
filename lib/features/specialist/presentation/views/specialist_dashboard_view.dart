@@ -61,17 +61,41 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
 
   Future<void> _handleCreateCase() async {
     SpecialistCase? created;
+    final cubit = context.read<SpecialistCubit>();
     final result = await showCaseFormSheet(
       context,
+      defaultExaminerName: _specialistUser?.name,
       onSubmit: (form) async {
-        created = await context.read<SpecialistCubit>().createCase(
+        final createdCase = await cubit.createCase(
           childName: form.childName,
           ageYears: form.ageYears,
+          birthDate: form.birthDate,
+          gender: form.gender,
+          caseType: form.caseType,
+          caseTypeDetail: form.caseTypeDetail,
           guardianPhone: form.guardianPhone,
           targetPhonemes: form.targetPhonemes,
           clinicalNotes: form.clinicalNotes,
           status: form.status,
         );
+        created = createdCase;
+        if (form.createInitialAssessment) {
+          await cubit.createAssessment(
+            caseId: createdCase.id,
+            caseName: createdCase.childName,
+            assessmentDate: form.assessmentDate ?? DateTime.now(),
+            birthDate: form.birthDate,
+            gender: form.gender,
+            caseType: form.caseType,
+            caseTypeDetail: form.caseTypeDetail,
+            respondentName: form.respondentName,
+            respondentAddress: form.respondentAddress,
+            relationshipDays: form.relationshipDays,
+            relationshipMonths: form.relationshipMonths,
+            examinerName: form.examinerName,
+            examinerAddress: form.examinerAddress,
+          );
+        }
       },
     );
     if (result != null && created != null && mounted) {
@@ -86,11 +110,20 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
     final result = await showCaseFormSheet(
       context,
       existingCase: item,
+      defaultExaminerName: _specialistUser?.name,
       onSubmit: (form) async {
         await context.read<SpecialistCubit>().updateCase(
           item.copyWith(
             childName: form.childName,
             ageYears: form.ageYears,
+            birthDate: form.birthDate,
+            clearBirthDate: form.birthDate == null,
+            gender: form.gender,
+            clearGender: form.gender == null,
+            caseType: form.caseType,
+            clearCaseType: form.caseType == null,
+            caseTypeDetail: form.caseTypeDetail,
+            clearCaseTypeDetail: form.caseTypeDetail == null,
             guardianPhone: form.guardianPhone,
             targetPhonemes: form.targetPhonemes,
             clinicalNotes: form.clinicalNotes,
@@ -595,7 +628,16 @@ class _CaseSummaryCard extends StatelessWidget {
                   children: [
                     Text(item.childName, style: AppTextStyles.titleMedium),
                     Text(
-                      'العمر: ${item.ageYears} سنوات • ${summary.totalSessions} جلسات • ${summary.totalAttempts} محاولات',
+                      [
+                        if (item.birthDate != null)
+                          'الميلاد: ${item.birthDate!.day.toString().padLeft(2, '0')}/${item.birthDate!.month.toString().padLeft(2, '0')}/${item.birthDate!.year}'
+                        else if (item.ageYears > 0)
+                          'العمر: ${item.ageYears} سنوات',
+                        if (item.gender != null) item.gender!.arabicLabel,
+                        if (item.caseType != null) item.caseType!.arabicLabel,
+                        '${summary.totalSessions} جلسات',
+                        '${summary.totalAttempts} محاولات',
+                      ].join(' • '),
                       style: AppTextStyles.labelSmall,
                     ),
                   ],
