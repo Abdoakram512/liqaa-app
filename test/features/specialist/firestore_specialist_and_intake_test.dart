@@ -842,6 +842,18 @@ class _FakeRemoteSpecialistRepository implements SpecialistRepository {
       _notes.where((n) => n.caseId == caseId).toList();
 
   @override
+  Future<SpecialistNoteEntry> updateNote(SpecialistNoteEntry note) async {
+    final idx = _notes.indexWhere((n) => n.id == note.id);
+    if (idx >= 0) _notes[idx] = note;
+    return note;
+  }
+
+  @override
+  Future<void> deleteNote(String caseId, String noteId) async {
+    _notes.removeWhere((n) => n.caseId == caseId && n.id == noteId);
+  }
+
+  @override
   Future<List<TrainingSessionRecord>> getSessions({String? caseId}) async =>
       const [];
 
@@ -890,6 +902,14 @@ class _FailingSpecialistRepository implements SpecialistRepository {
 
   @override
   Future<void> deleteAssignment(String assignmentId) async =>
+      throw Exception('Simulated failure');
+
+  @override
+  Future<SpecialistNoteEntry> updateNote(SpecialistNoteEntry note) async =>
+      throw Exception('Simulated failure');
+
+  @override
+  Future<void> deleteNote(String caseId, String noteId) async =>
       throw Exception('Simulated failure');
 
   @override

@@ -223,6 +223,8 @@ test('approved specialist subcollections follow ownership and schema validation'
   }));
 
   await assertFails(getDoc(doc(specB, 'specialists/specA/cases/case_sub/notes/note_1')));
+  await assertSucceeds(updateDoc(noteRef, { content: 'ملاحظة محدّثة' }));
+  await assertSucceeds(deleteDoc(noteRef));
   await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_sub/notes/note_bad'), {
     id: 'note_bad',
     case_id: 'case_sub',

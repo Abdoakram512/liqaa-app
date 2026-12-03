@@ -175,6 +175,20 @@ class FirestoreSpecialistRepository implements SpecialistRepository {
   }
 
   @override
+  Future<SpecialistNoteEntry> updateNote(SpecialistNoteEntry note) async {
+    final docRef = _subcollection(note.caseId, 'notes').doc(note.id);
+    await docRef.update({'content': note.content});
+    await _touchCaseUpdatedAt(note.caseId);
+    return note;
+  }
+
+  @override
+  Future<void> deleteNote(String caseId, String noteId) async {
+    await _subcollection(caseId, 'notes').doc(noteId).delete();
+    await _touchCaseUpdatedAt(caseId);
+  }
+
+  @override
   Future<List<SpecialistActivityAssignment>> getAssignments({
     String? caseId,
     String? childProfileId,

@@ -313,7 +313,7 @@ abstract final class Subscale1Catalog {
       orderInDimension: 1,
       sourcePageNote: 'استمارة ص7–8',
       stimulusLabelAr: 'تحديد صورتين تبدآن بنفس الصوت',
-      primaryAssetPath: 'assets/assessment/subscale1/d2_sheet_full.png',
+      primaryAssetPath: 'assets/assessment/subscale1/d2_lantern.png',
       examinerPromptAr:
           'تأكد من تعرف الطفل على الصور الثماني أولاً، ثم اطلب منه: «أن يحدد صورتين تبدآن بنفس الصوت».',
       childResponseInstructionAr:
@@ -331,7 +331,7 @@ abstract final class Subscale1Catalog {
       orderInDimension: 2,
       sourcePageNote: 'استمارة ص7–8',
       stimulusLabelAr: 'تحديد صورتين تنتهيان بنفس الصوت',
-      primaryAssetPath: 'assets/assessment/subscale1/d2_sheet_full.png',
+      primaryAssetPath: 'assets/assessment/subscale1/d2_lantern.png',
       examinerPromptAr:
           'اطلب من الطفل: «أن يحدد صورتين تنتهيان بنفس الصوت» من شبكة الصور الثماني.',
       childResponseInstructionAr:
@@ -349,7 +349,7 @@ abstract final class Subscale1Catalog {
       orderInDimension: 3,
       sourcePageNote: 'استمارة ص7–8',
       stimulusLabelAr: 'تحديد صورتين تبدآن بصوت مختلف',
-      primaryAssetPath: 'assets/assessment/subscale1/d2_sheet_full.png',
+      primaryAssetPath: 'assets/assessment/subscale1/d2_lantern.png',
       examinerPromptAr:
           'اطلب من الطفل: «أن يحدد صورتين تبدآن بصوت مختلف» من شبكة الصور الثماني.',
       childResponseInstructionAr:
@@ -367,7 +367,7 @@ abstract final class Subscale1Catalog {
       orderInDimension: 4,
       sourcePageNote: 'استمارة ص7–8',
       stimulusLabelAr: 'تحديد صورتين تنتهيان بصوت مختلف',
-      primaryAssetPath: 'assets/assessment/subscale1/d2_sheet_full.png',
+      primaryAssetPath: 'assets/assessment/subscale1/d2_lantern.png',
       examinerPromptAr:
           'اطلب من الطفل: «أن يحدد صورتين تنتهيان بصوت مختلف» من شبكة الصور الثماني.',
       childResponseInstructionAr:
@@ -565,5 +565,12 @@ abstract final class Subscale1Catalog {
       sourceCaveatAr:
           'تعيين مشروع ثابت (/ش/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الفاحص.',
     ),
+  ];
+
+  static List<Subscale1ItemSpec> itemsForDimension(
+    Subscale1DimensionId dimension,
+  ) => [
+    for (final item in scoredItems)
+      if (item.dimension == dimension) item,
   ];
 }

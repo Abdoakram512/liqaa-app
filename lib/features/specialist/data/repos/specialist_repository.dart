@@ -28,6 +28,8 @@ abstract class SpecialistRepository {
 
   Future<List<SpecialistNoteEntry>> getNotes(String caseId);
   Future<SpecialistNoteEntry> addNote(SpecialistNoteEntry note);
+  Future<SpecialistNoteEntry> updateNote(SpecialistNoteEntry note);
+  Future<void> deleteNote(String caseId, String noteId);
 
   Future<List<SpecialistActivityAssignment>> getAssignments({
     String? caseId,
@@ -231,6 +233,36 @@ class SpecialistLocalRepository implements SpecialistRepository {
       await saveCase(parent.copyWith(updatedAt: note.createdAt));
     }
     return note;
+  }
+
+  @override
+  Future<SpecialistNoteEntry> updateNote(SpecialistNoteEntry note) async {
+    final notes = _readList(_notesKey, SpecialistNoteEntry.fromJson);
+    final idx = notes.indexWhere(
+      (n) => n.id == note.id && n.caseId == note.caseId,
+    );
+    if (idx >= 0) {
+      notes[idx] = note;
+    } else {
+      notes.add(note);
+    }
+    await _writeList(_notesKey, notes, (n) => n.toJson());
+    final parent = await getCaseById(note.caseId);
+    if (parent != null) {
+      await saveCase(parent.copyWith(updatedAt: DateTime.now()));
+    }
+    return note;
+  }
+
+  @override
+  Future<void> deleteNote(String caseId, String noteId) async {
+    final notes = _readList(_notesKey, SpecialistNoteEntry.fromJson)
+      ..removeWhere((n) => n.caseId == caseId && n.id == noteId);
+    await _writeList(_notesKey, notes, (n) => n.toJson());
+    final parent = await getCaseById(caseId);
+    if (parent != null) {
+      await saveCase(parent.copyWith(updatedAt: DateTime.now()));
+    }
   }
 
   @override

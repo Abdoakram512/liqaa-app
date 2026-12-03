@@ -314,11 +314,9 @@ class _SpecialistApplicationViewState extends State<SpecialistApplicationView> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
+                                      Column(
                                         crossAxisAlignment:
-                                            WrapCrossAlignment.center,
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Container(
                                             padding: const EdgeInsets.symmetric(
@@ -341,7 +339,8 @@ class _SpecialistApplicationViewState extends State<SpecialistApplicationView> {
                                                   ),
                                             ),
                                           ),
-                                          if (_user != null)
+                                          if (_user != null) ...[
+                                            SizedBox(height: 6.h),
                                             Text(
                                               _user!.email,
                                               style: AppTextStyles.bodySmall
@@ -350,6 +349,7 @@ class _SpecialistApplicationViewState extends State<SpecialistApplicationView> {
                                                         AppColors.textSecondary,
                                                   ),
                                             ),
+                                          ],
                                         ],
                                       ),
                                       SizedBox(height: 10.h),
@@ -404,8 +404,7 @@ class _SpecialistApplicationViewState extends State<SpecialistApplicationView> {
                                           SizedBox(
                                             width: 220,
                                             child: SecondaryButton(
-                                              label:
-                                                  'الذهاب لعالم الطفل التجريبي',
+                                              label: 'فتح عالم ياسر التدريبي',
                                               icon: const Icon(
                                                 Icons.explore_outlined,
                                               ),

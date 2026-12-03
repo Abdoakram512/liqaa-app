@@ -394,6 +394,9 @@ service cloud.firestore {
         allow get, list: if isApprovedSpecialist(specialistUid);
         allow create: if isApprovedSpecialist(specialistUid)
           && validCaseNote(specialistUid, caseId, noteId);
+        allow update: if isApprovedSpecialist(specialistUid)
+          && validCaseNote(specialistUid, caseId, noteId)
+          && request.resource.data.created_at == resource.data.created_at;
         allow delete: if isApprovedSpecialist(specialistUid);
       }
 

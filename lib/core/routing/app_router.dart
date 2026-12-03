@@ -393,7 +393,7 @@ abstract final class AppRouter {
                   create: (_) => Subscale1Cubit(
                     initialAssessment: initialAssessment,
                     specialistCubit: specialistCubit,
-                    acousticObserver: sl.isRegistered<PronunciationRepository>()
+                    recordingStarter: sl.isRegistered<PronunciationRepository>()
                         ? (item) async {
                             final repo = sl<PronunciationRepository>();
                             final coordinator =
@@ -401,20 +401,51 @@ abstract final class AppRouter {
                                 ? sl<YasserAudioCoordinator>()
                                 : null;
                             await coordinator?.enterRecordingSession();
-                            final owner = 'subscale1_${item.itemId}';
                             try {
-                              await repo.recorder.startOwnedRecording(owner);
-                              await Future<void>.delayed(
-                                const Duration(milliseconds: 2200),
+                              await repo.recorder.startOwnedRecording(
+                                'subscale1_${item.itemId}',
                               );
+                            } catch (e) {
+                              coordinator?.exitRecordingSession(
+                                playStopChime: false,
+                              );
+                              rethrow;
+                            }
+                          }
+                        : null,
+                    recordingStopper: sl.isRegistered<PronunciationRepository>()
+                        ? (item) async {
+                            final repo = sl<PronunciationRepository>();
+                            final coordinator =
+                                sl.isRegistered<YasserAudioCoordinator>()
+                                ? sl<YasserAudioCoordinator>()
+                                : null;
+                            try {
                               final wavBytes = await repo.recorder
-                                  .stopOwnedRecording(owner);
+                                  .stopOwnedRecording(
+                                    'subscale1_${item.itemId}',
+                                  );
                               final obs = await repo.observeAcousticUtterance(
                                 rawAudioBytes: wavBytes,
                               );
                               return obs.displaySummaryAr;
-                            } catch (e) {
-                              return 'تعذر التقاط المايك ($e)';
+                            } finally {
+                              coordinator?.exitRecordingSession(
+                                playStopChime: false,
+                              );
+                            }
+                          }
+                        : null,
+                    recordingCanceller:
+                        sl.isRegistered<PronunciationRepository>()
+                        ? () async {
+                            final repo = sl<PronunciationRepository>();
+                            final coordinator =
+                                sl.isRegistered<YasserAudioCoordinator>()
+                                ? sl<YasserAudioCoordinator>()
+                                : null;
+                            try {
+                              await repo.recorder.cancelRecording();
                             } finally {
                               coordinator?.exitRecordingSession(
                                 playStopChime: false,

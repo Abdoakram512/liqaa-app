@@ -469,6 +469,46 @@ class SpecialistCubit extends Cubit<SpecialistState> {
     await loadWorkspace();
   }
 
+  Future<void> updateCaseNote({
+    required SpecialistNoteEntry note,
+    required String content,
+  }) async {
+    final trimmed = content.trim();
+    if (trimmed.isEmpty) return;
+    await _repository.updateNote(
+      SpecialistNoteEntry(
+        id: note.id,
+        caseId: note.caseId,
+        content: trimmed,
+        createdAt: note.createdAt,
+      ),
+    );
+    await loadWorkspace();
+  }
+
+  Future<void> deleteCaseNote({
+    required String caseId,
+    required String noteId,
+  }) async {
+    await _repository.deleteNote(caseId, noteId);
+    await loadWorkspace();
+  }
+
+  Future<void> completeSession({
+    required String caseId,
+    required String sessionId,
+  }) async {
+    final existing = state
+        .sessionsForCase(caseId)
+        .where((s) => s.id == sessionId)
+        .firstOrNull;
+    if (existing == null || existing.completedAt != null) return;
+    await _repository.saveSession(
+      existing.copyWith(completedAt: DateTime.now()),
+    );
+    await loadWorkspace();
+  }
+
   Future<TrainingSessionRecord> startGuidedSession({
     required String caseId,
     String? customTitle,

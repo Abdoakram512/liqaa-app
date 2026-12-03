@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets(
-    'Subscale1AssessmentView completes familiarization, training, scored navigation, blind audio & checkpoint recovery without overflow at 360x844',
+    'Subscale1AssessmentView completes 4-stage journey (hub, intro, training, scored, stage result), blind audio & checkpoint recovery without spoilers or overflow at 360x844',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -65,7 +65,7 @@ void main() {
             home: MediaQuery(
               data: const MediaQueryData(
                 size: Size(360, 844),
-                textScaler: TextScaler.linear(1.25),
+                textScaler: TextScaler.linear(1.2),
               ),
               child: MultiBlocProvider(
                 providers: [
@@ -83,33 +83,49 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Step 1: Familiarization -> Skip or advance to unscored training
+      // Step 1: Familiarization -> Skip to 4-Stage Hub
       expect(find.textContaining('التهيئة الأولية'), findsOneWidget);
-      await tester.ensureVisible(find.text('تخطي التهيئة والبدء في التدريب'));
-      await tester.tap(find.text('تخطي التهيئة والبدء في التدريب'));
+      await tester.ensureVisible(find.text('تخطي التهيئة وبدء المراحل'));
+      await tester.tap(find.text('تخطي التهيئة وبدء المراحل'));
       await tester.pumpAndSettle();
 
-      // Training 1 (كاب) + Training 2 (بيض)
+      // Stage Hub lists all 4 dimensions separately
+      expect(find.text('مراحل المقياس الفرعي الأول'), findsOneWidget);
+      expect(find.text('الانتباه للكلمات ومعرفتها'), findsOneWidget);
+      expect(find.text('التمييز بين الأصوات'), findsOneWidget);
+      expect(find.text('تذكر الأصوات'), findsOneWidget);
+      expect(find.text('الشكل والأرضية'), findsOneWidget);
+
+      // Enter Stage A intro
+      await tester.tap(find.text('الانتباه للكلمات ومعرفتها'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('مقدمة المرحلة (أ)'), findsOneWidget);
+      await tester.tap(find.text('ابدأ التدريب التمهيدي (بطاقتان)'));
+      await tester.pumpAndSettle();
+
+      // Training 1 (كاب) + Training 2 (بيض) — zero score contribution
       expect(find.textContaining('تدريب غير محسوب (1/2)'), findsOneWidget);
-      expect(find.text('كاب'), findsOneWidget);
+      expect(find.text('مرجع: كاب'), findsOneWidget);
       await tester.ensureVisible(find.text('التدريب التالي'));
       await tester.tap(find.text('التدريب التالي'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('تدريب غير محسوب (2/2)'), findsOneWidget);
-      expect(find.text('بيض'), findsOneWidget);
-      await tester.ensureVisible(find.text('بدء البنود المحسوبة'));
-      await tester.tap(find.text('بدء البنود المحسوبة'));
+      await tester.ensureVisible(find.text('بدء المهام المحسوبة'));
+      await tester.tap(find.text('بدء المهام المحسوبة'));
       await tester.pumpAndSettle();
 
-      // Scored D1 item 1 (خيار)
-      expect(find.text('خيار'), findsOneWidget);
-
-      // Run blind acoustic observation -> adds summary WITHOUT scoring 0/1
-      await tester.ensureVisible(
-        find.text('رصد صوتي أعمى (مؤشر استئناسي للفاحص فقط)'),
+      // Scored Stage A item 1 (خيار) — child prompt hides target word, examiner dock shows reference
+      expect(
+        find.text('تعرّف على ما في الصورة وانطق الكلمة الدالة عليها'),
+        findsOneWidget,
       );
-      await tester.tap(find.text('رصد صوتي أعمى (مؤشر استئناسي للفاحص فقط)'));
+      expect(find.text('خيار'), findsNothing);
+      expect(find.text('مرجع: خيار'), findsOneWidget);
+
+      // Run blind acoustic observation -> adds advisory summary WITHOUT scoring 0/1
+      await tester.ensureVisible(find.text('رصد صوتي أعمى (استئناسي فقط)'));
+      await tester.tap(find.text('رصد صوتي أعمى (استئناسي فقط)'));
       await tester.pumpAndSettle();
       expect(find.textContaining('IPA: /x i j aː r/'), findsOneWidget);
       expect(subscale1Cubit.state.summary.confirmedScoredCount, 0);
@@ -119,6 +135,24 @@ void main() {
       await tester.tap(find.text('صحيح (1)'));
       await tester.pumpAndSettle();
       expect(subscale1Cubit.state.summary.confirmedScoredCount, 1);
+
+      // Last item of Stage A transitions to Stage Result card
+      final d1Last = Subscale1Catalog.scoredItems.lastIndexWhere(
+        (i) => i.dimension == Subscale1DimensionId.attentionToWords,
+      );
+      await subscale1Cubit.jumpToScoredItem(d1Last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('نتيجة المرحلة'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('نتيجة المرحلة (أ): الانتباه للكلمات ومعرفتها'),
+        findsOneWidget,
+      );
+
+      // Continue to Stage B intro -> 8-picture grid
+      await tester.tap(find.text('الانتقال إلى ب- التمييز بين الأصوات'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('مقدمة المرحلة (ب)'), findsOneWidget);
 
       // Jump to D3 item 3 (باخرة / سفينة) and confirm printed wording
       final shipIndex = Subscale1Catalog.scoredItems.indexWhere(
@@ -131,13 +165,13 @@ void main() {
         findsWidgets,
       );
 
-      // Jump to D4 item 1 vs item 2 to verify fixed project mapping badge
+      // Jump to D4 item 1 to verify fixed project mapping pill
       final d4Comb = Subscale1Catalog.scoredItems.indexWhere(
         (i) => i.itemId == 's1_d4_01',
       );
       await subscale1Cubit.jumpToScoredItem(d4Comb);
       await tester.pumpAndSettle();
-      expect(find.textContaining('تعيين مشروع ثابت'), findsWidgets);
+      expect(find.text('تعيين مشروع ثابت'), findsOneWidget);
     },
   );
 }

@@ -293,9 +293,11 @@ class _AdminSpecialistReviewViewState extends State<AdminSpecialistReviewView> {
                     horizontal: AppSpacing.m.w,
                     vertical: 10.h,
                   ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         for (final entry
                             in <(SpecialistApplicationStatus?, String)>[
@@ -308,14 +310,20 @@ class _AdminSpecialistReviewViewState extends State<AdminSpecialistReviewView> {
                               (SpecialistApplicationStatus.incomplete, 'مسودة'),
                               (null, 'الكل'),
                             ])
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 8),
-                            child: ChoiceChip(
-                              label: Text(entry.$2),
-                              selected: _filterStatus == entry.$1,
-                              onSelected: (_) =>
-                                  setState(() => _filterStatus = entry.$1),
-                            ),
+                          Builder(
+                            builder: (_) {
+                              final count = entry.$1 == null
+                                  ? _applications.length
+                                  : _applications
+                                        .where((a) => a.status == entry.$1)
+                                        .length;
+                              return ChoiceChip(
+                                label: Text('${entry.$2} ($count)'),
+                                selected: _filterStatus == entry.$1,
+                                onSelected: (_) =>
+                                    setState(() => _filterStatus = entry.$1),
+                              );
+                            },
                           ),
                       ],
                     ),
@@ -347,6 +355,27 @@ class _AdminSpecialistReviewViewState extends State<AdminSpecialistReviewView> {
                           separatorBuilder: (_, _) => SizedBox(height: 10.h),
                           itemBuilder: (context, index) {
                             final app = visible[index];
+                            final (
+                              statusLabel,
+                              statusColor,
+                            ) = switch (app.status) {
+                              SpecialistApplicationStatus.approved => (
+                                'معتمد',
+                                AppColors.success,
+                              ),
+                              SpecialistApplicationStatus.pending => (
+                                'قيد المراجعة',
+                                AppColors.primaryDeep,
+                              ),
+                              SpecialistApplicationStatus.rejected => (
+                                'مرفوض',
+                                AppColors.error,
+                              ),
+                              SpecialistApplicationStatus.incomplete => (
+                                'مسودة',
+                                AppColors.secondaryDeep,
+                              ),
+                            };
                             return YasserSurfaceCard(
                               child: Padding(
                                 padding: EdgeInsets.all(AppSpacing.m.w),
@@ -364,48 +393,78 @@ class _AdminSpecialistReviewViewState extends State<AdminSpecialistReviewView> {
                                                 ),
                                           ),
                                         ),
-                                        Chip(label: Text(app.status.name)),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: statusColor.withValues(
+                                              alpha: 0.14,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            statusLabel,
+                                            style: AppTextStyles.labelSmall
+                                                .copyWith(
+                                                  color: statusColor,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                        ),
                                       ],
                                     ),
+                                    SizedBox(height: 4.h),
                                     Text(
                                       '${app.email}${app.organization != null ? ' • ${app.organization}' : ''}',
                                       style: AppTextStyles.bodySmall.copyWith(
                                         color: AppColors.textSecondary,
                                       ),
                                     ),
-                                    if ((app.specialty ?? '').isNotEmpty)
+                                    if ((app.specialty ?? '').isNotEmpty ||
+                                        (app.licenseNumber ?? '')
+                                            .isNotEmpty) ...[
+                                      SizedBox(height: 4.h),
                                       Text(
-                                        'التخصص: ${app.specialty}',
-                                        style: AppTextStyles.bodyMedium,
-                                      ),
-                                    if ((app.licenseNumber ?? '').isNotEmpty)
-                                      Text(
-                                        'الترخيص: ${app.licenseNumber}',
+                                        [
+                                          if ((app.specialty ?? '').isNotEmpty)
+                                            'التخصص: ${app.specialty}',
+                                          if ((app.licenseNumber ?? '')
+                                              .isNotEmpty)
+                                            'ترخيص: ${app.licenseNumber}',
+                                        ].join(' • '),
                                         style: AppTextStyles.bodySmall,
                                       ),
-                                    SizedBox(height: 10.h),
-                                    Wrap(
-                                      spacing: 10,
-                                      runSpacing: 8,
+                                    ],
+                                    SizedBox(height: 12.h),
+                                    Row(
                                       children: [
-                                        SizedBox(
-                                          width: 170,
+                                        Expanded(
+                                          flex: 4,
                                           child: PrimaryButton(
+                                            height: 44,
                                             label: 'اعتماد',
                                             icon: const Icon(
                                               Icons.check_circle_outline,
+                                              size: 18,
                                             ),
                                             onPressed: _busy
                                                 ? null
                                                 : () => _approve(app),
                                           ),
                                         ),
-                                        SizedBox(
-                                          width: 170,
+                                        SizedBox(width: 8.w),
+                                        Expanded(
+                                          flex: 6,
                                           child: SecondaryButton(
+                                            height: 44,
                                             label: 'رفض / تعديل',
                                             icon: const Icon(
                                               Icons.cancel_outlined,
+                                              size: 18,
                                             ),
                                             onPressed: _busy
                                                 ? null

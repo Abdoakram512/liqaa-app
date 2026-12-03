@@ -1,0 +1,97 @@
+{
+  "manifest_version": "subscale1_audio_v1",
+  "instrument": "مقياس الوعي الصوتي المصوّر للأطفال العاديين وذوي الإعاقات - الإصدار الثاني",
+  "policy": {
+    "no_scored_word_spoilers_in_d1_d2": true,
+    "isolated_phoneme_tts_prohibited_without_specialist_validation": true,
+    "on_device_recording_only_no_cloud_upload": true
+  },
+  "assets": [
+    {
+      "asset_id": "map_welcome_word_awareness",
+      "task_ids": ["subscale_1_hub", "stage_b_intro", "stage_c_intro", "stage_d_intro"],
+      "transcript_ar": "أهلاً بك في رحلة الوعي بالكلمة مع ياسر!",
+      "voice_id": "QfMIySsRuJWjZPZCnDQp",
+      "voice_name": "Ashraf - Warm and Genial",
+      "model": "eleven_v4",
+      "file_path": "assets/pronunciation/prompts/map01.wav",
+      "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
+      "duration_ms": 4840,
+      "validation_status": "validated_non_scored_narration"
+    },
+    {
+      "asset_id": "map_coming_soon_cue",
+      "task_ids": ["subscale_2_locked", "subscale_3_locked", "subscale_4_locked"],
+      "transcript_ar": "المحطة دي جاية قريبًا في عالم ياسر!",
+      "voice_id": "QfMIySsRuJWjZPZCnDQp",
+      "voice_name": "Ashraf - Warm and Genial",
+      "model": "eleven_v4",
+      "file_path": "assets/pronunciation/prompts/map02.wav",
+      "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
+      "duration_ms": 4320,
+      "validation_status": "validated_non_scored_narration"
+    },
+    {
+      "asset_id": "s1_intro_friendly",
+      "task_ids": ["stage_a_intro"],
+      "transcript_ar": "ركز معايا يا بطل، هنبص على صور جميلة ونسمع صوت كل صورة سوا.",
+      "voice_id": "QfMIySsRuJWjZPZCnDQp",
+      "voice_name": "Ashraf - Warm and Genial",
+      "model": "eleven_v4",
+      "file_path": "assets/pronunciation/prompts/map03.wav",
+      "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
+      "duration_ms": 5120,
+      "validation_status": "validated_non_scored_narration"
+    },
+    {
+      "asset_id": "s1_training_to_scored",
+      "task_ids": ["stage_a_training_to_scored_transition"],
+      "transcript_ar": "شاطر جدًا في التدريب! دلوقتي جاهز نكمل بقية الصور بنفس الحماس؟",
+      "voice_id": "QfMIySsRuJWjZPZCnDQp",
+      "voice_name": "Ashraf - Warm and Genial",
+      "model": "eleven_v4",
+      "file_path": "assets/pronunciation/prompts/map04.wav",
+      "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
+      "duration_ms": 4840,
+      "validation_status": "validated_non_scored_narration"
+    },
+    {
+      "asset_id": "s1_completion_praise",
+      "task_ids": ["subscale_1_summary_complete"],
+      "transcript_ar": "برافو عليك يا بطل! خلصت رحلتنا النهاردة بنشاط وتركيز هايل.",
+      "voice_id": "QfMIySsRuJWjZPZCnDQp",
+      "voice_name": "Ashraf - Warm and Genial",
+      "model": "eleven_v4",
+      "file_path": "assets/pronunciation/prompts/map05.wav",
+      "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
+      "duration_ms": 4840,
+      "validation_status": "validated_non_scored_narration"
+    }
+  ],
+  "missing_specialist_validated_phoneme_recordings": [
+    {
+      "asset_id": "phoneme_k_examiner",
+      "task_ids": ["s1_d3_01", "s1_d4_02"],
+      "phoneme_display": "/ك/",
+      "status": "examiner_live_pronunciation_required_pending_slp_recording"
+    },
+    {
+      "asset_id": "phoneme_sad_examiner",
+      "task_ids": ["s1_d3_02"],
+      "phoneme_display": "/ص/",
+      "status": "examiner_live_pronunciation_required_pending_slp_recording"
+    },
+    {
+      "asset_id": "phoneme_kh_f_examiner",
+      "task_ids": ["s1_d3_03"],
+      "phoneme_display": "/خ/ أو /ف/",
+      "status": "examiner_live_pronunciation_required_pending_slp_recording"
+    },
+    {
+      "asset_id": "phoneme_ta_examiner",
+      "task_ids": ["s1_d3_04"],
+      "phoneme_display": "/ط/",
+      "status": "examiner_live_pronunciation_required_pending_slp_recording"
+    }
+  ]
+}

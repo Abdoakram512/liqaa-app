@@ -499,5 +499,8 @@ void main() {
           ..writeAsBytesSync(bytes.buffer.asUint8List());
       }
     });
+    await tester.pumpWidget(const SizedBox.shrink());
+    await sl<YasserAudioCoordinator>().stopVoice();
+    await tester.pump(const Duration(seconds: 2));
   });
 }

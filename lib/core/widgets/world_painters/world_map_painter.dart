@@ -42,32 +42,32 @@ class InstrumentMapStationAnchor {
 const List<InstrumentMapStationAnchor> kInstrumentMapStations = [
   InstrumentMapStationAnchor(
     stationId: 'subscale_1',
-    normalized: Offset(0.27, 0.72),
+    normalized: Offset(0.38, 0.80),
     isAvailable: true,
   ),
   InstrumentMapStationAnchor(
     stationId: 'subscale_2',
-    normalized: Offset(0.74, 0.62),
+    normalized: Offset(0.66, 0.62),
     isAvailable: false,
   ),
   InstrumentMapStationAnchor(
     stationId: 'subscale_3',
-    normalized: Offset(0.30, 0.48),
+    normalized: Offset(0.34, 0.45),
     isAvailable: false,
   ),
   InstrumentMapStationAnchor(
     stationId: 'subscale_4',
-    normalized: Offset(0.62, 0.21),
+    normalized: Offset(0.50, 0.175),
     isAvailable: false,
   ),
 ];
 
 /// Living storybook terrain painter for Yasser's Illustrated World Map.
 ///
-/// Visually separates the two general instrument levels from Page 26:
-/// 1. Lower/Mid Sunlit Meadow & Winding Stream (`الوعي بالكلمة`) with an active
-///    golden cobblestone trail to `تعرف الكلمة وتمييز الأصوات` (Subscale 1).
-/// 2. Upper Sunlit Cloud Plateau (`الوعي الفونيمي` — `قريبًا`).
+/// Clearly separates the two Page-26 general instrument levels with a clean
+/// single-trail progression and generous quiet zones around every station:
+/// - Upper Sky Realm (`0%..28.5%`): المستوى العام الثاني (الوعي الفونيمي — قريبًا)
+/// - Lower Sunlit Meadow (`28.5%..100%`): المستوى العام الأول (الوعي بالكلمة)
 class WorldMapTerrainPainter extends CustomPainter {
   final double shimmerPhase;
   final Set<String> completedRegions;
@@ -85,7 +85,7 @@ class WorldMapTerrainPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // 1. Warm sky-to-meadow parchment backdrop
+    // 1. Calm gradient backdrop transitioning from twilight sky (Level 2) to sunlit meadow (Level 1)
     canvas.drawRect(
       Offset.zero & size,
       Paint()
@@ -93,134 +93,87 @@ class WorldMapTerrainPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color(0xFFE7F2FF),
-            Color(0xFFFFF4DC),
-            Color(0xFFF3FBE8),
-            Color(0xFFE3F5DB),
+            Color(0xFFEDF2FF),
+            Color(0xFFF6F2FF),
+            Color(0xFFFFF8E8),
+            Color(0xFFEEF9E6),
+            Color(0xFFE0F4D7),
           ],
-          stops: [0.0, 0.34, 0.68, 1.0],
+          stops: [0.0, 0.27, 0.31, 0.68, 1.0],
         ).createShader(Offset.zero & size),
     );
 
-    // 2. Soft sunlit upper glow & drifting clouds in the Phonemic Cloud Realm
+    // 2. Gentle sun & sparse corner clouds in the upper Phonemic realm
     canvas.drawCircle(
-      Offset(w * 0.16, h * 0.11),
-      math.min(w, h) * 0.09,
-      Paint()..color = const Color(0xFFFFE082).withValues(alpha: 0.72),
+      Offset(w * 0.12, h * 0.10),
+      math.min(w, h) * 0.065,
+      Paint()..color = const Color(0xFFFFE599).withValues(alpha: 0.72),
     );
     _drawCloudCluster(
       canvas,
       Offset(
-        w * (0.24 + 0.03 * math.sin(shimmerPhase * math.pi * 2)),
-        h * 0.16,
-      ),
-      1.0,
-    );
-    _drawCloudCluster(
-      canvas,
-      Offset(
-        w * (0.82 - 0.025 * math.sin(shimmerPhase * math.pi * 2)),
-        h * 0.12,
+        w * (0.20 + 0.02 * math.sin(shimmerPhase * math.pi * 2)),
+        h * 0.17,
       ),
       0.85,
     );
-
-    // Elevated lavender/cloud island plateau for Region 2 (الوعي الفونيمي)
-    final phonemicIsland = Path()
-      ..moveTo(w * 0.14, h * 0.25)
-      ..quadraticBezierTo(w * 0.50, h * 0.08, w * 0.90, h * 0.24)
-      ..quadraticBezierTo(w * 0.78, h * 0.36, w * 0.50, h * 0.34)
-      ..quadraticBezierTo(w * 0.24, h * 0.35, w * 0.14, h * 0.25)
-      ..close();
-    canvas.drawPath(
-      phonemicIsland,
-      Paint()..color = AppColors.worldCastleSoft.withValues(alpha: 0.85),
-    );
-    canvas.drawPath(
-      phonemicIsland,
-      Paint()
-        ..color = AppColors.secondary.withValues(alpha: 0.28)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
+    _drawCloudCluster(
+      canvas,
+      Offset(
+        w * (0.85 - 0.02 * math.sin(shimmerPhase * math.pi * 2)),
+        h * 0.13,
+      ),
+      0.80,
     );
 
-    // 3. Distant sage hills & warm foreground sunlit meadow for Region 1 (الوعي بالكلمة)
+    // Soft dashed horizon divider separating Level 2 (above) & Level 1 (below)
+    final horizonY = h * 0.285;
+    final horizonPaint = Paint()
+      ..color = AppColors.secondary.withValues(alpha: 0.18)
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
+    for (double x = 16; x < w - 16; x += 14) {
+      canvas.drawLine(
+        Offset(x, horizonY),
+        Offset(math.min(x + 7, w - 16), horizonY),
+        horizonPaint,
+      );
+    }
+
+    // 3. Smooth rolling meadow hills anchored below Level 1 header
     final midHill = Path()
-      ..moveTo(0, h * 0.44)
-      ..cubicTo(w * 0.30, h * 0.35, w * 0.68, h * 0.48, w, h * 0.40)
+      ..moveTo(0, h * 0.42)
+      ..cubicTo(w * 0.32, h * 0.36, w * 0.68, h * 0.45, w, h * 0.39)
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
     canvas.drawPath(
       midHill,
-      Paint()..color = const Color(0xFFE7F6DF).withValues(alpha: 0.88),
+      Paint()..color = const Color(0xFFE7F6DF).withValues(alpha: 0.80),
     );
 
     final meadowHill = Path()
-      ..moveTo(0, h * 0.64)
-      ..cubicTo(w * 0.35, h * 0.55, w * 0.66, h * 0.70, w, h * 0.60)
+      ..moveTo(0, h * 0.67)
+      ..cubicTo(w * 0.34, h * 0.61, w * 0.68, h * 0.71, w, h * 0.64)
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
     canvas.drawPath(
       meadowHill,
-      Paint()..color = const Color(0xFFD5F0CB).withValues(alpha: 0.92),
+      Paint()..color = const Color(0xFFD5F0CB).withValues(alpha: 0.90),
     );
 
-    // 4. Winding crystal stream separating Word Awareness meadows & bridge crossing
-    final riverPath = Path()
-      ..moveTo(-24, h * 0.55)
-      ..cubicTo(w * 0.34, h * 0.61, w * 0.62, h * 0.42, w + 24, h * 0.51);
-    canvas.drawPath(
-      riverPath,
-      Paint()
-        ..color = AppColors.accentSky.withValues(alpha: 0.26)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 24
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawPath(
-      riverPath,
-      Paint()
-        ..color = Colors.white.withValues(
-          alpha: 0.42 + 0.18 * math.sin(shimmerPhase * math.pi * 2),
-        )
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Illustrated wooden bridge spanning the stream
-    final bridgeCenter = Offset(w * 0.51, h * 0.515);
-    final bridgeRect = Rect.fromCenter(
-      center: bridgeCenter,
-      width: 48,
-      height: 22,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bridgeRect, const Radius.circular(6)),
-      Paint()..color = const Color(0xFFD69A56),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bridgeRect, const Radius.circular(6)),
-      Paint()
-        ..color = const Color(0xFF8C5824)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8,
-    );
-
-    // 5. Path network connecting stations 1 -> 2 -> 3 -> 4
+    // 4. Single clean cobblestone trail connecting: cottage -> Subscale 1 -> 2 -> 3 -> Level 2
     final pts = kInstrumentMapStations
         .map((s) => Offset(s.normalized.dx * w, s.normalized.dy * h))
         .toList(growable: false);
 
-    // Entrance trail to Station 1
-    final startPt = Offset(w * 0.52, h * 0.87);
+    final startGate = Offset(w * 0.14, h * 0.915);
     _drawCobblestoneTrail(
       canvas,
-      startPt,
+      startGate,
       pts.first,
-      curveOffsetX: -36,
+      curveOffsetX: 28,
       lit: true,
     );
 
@@ -231,20 +184,19 @@ class WorldMapTerrainPainter extends CustomPainter {
         canvas,
         pts[i],
         pts[i + 1],
-        curveOffsetX: i.isEven ? 34 : -34,
+        curveOffsetX: i.isEven ? 24 : -24,
         lit: isSelectedOrActive,
         misty: i >= 1,
       );
     }
 
-    // 6. Storybook cottage near start gate + trees & flower clusters
-    _drawStoryCottage(canvas, Offset(w * 0.56, h * 0.87));
-    _drawMiniTree(canvas, Offset(w * 0.11, h * 0.81));
-    _drawMiniTree(canvas, Offset(w * 0.88, h * 0.78));
-    _drawMiniTree(canvas, Offset(w * 0.88, h * 0.45));
-    _drawMiniTree(canvas, Offset(w * 0.11, h * 0.39));
-    _drawFlowerDotCluster(canvas, Offset(w * 0.40, h * 0.79));
-    _drawFlowerDotCluster(canvas, Offset(w * 0.78, h * 0.73));
+    // 5. Balanced perimeter cottage & corner trees placed outside station card lanes
+    _drawStoryCottage(canvas, startGate);
+    _drawMiniTree(canvas, Offset(w * 0.08, h * 0.74));
+    _drawMiniTree(canvas, Offset(w * 0.91, h * 0.84));
+    _drawMiniTree(canvas, Offset(w * 0.91, h * 0.48));
+    _drawMiniTree(canvas, Offset(w * 0.08, h * 0.39));
+    _drawFlowerDotCluster(canvas, Offset(w * 0.25, h * 0.89));
   }
 
   void _drawCobblestoneTrail(

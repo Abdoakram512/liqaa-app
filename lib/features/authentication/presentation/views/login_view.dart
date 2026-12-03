@@ -226,17 +226,17 @@ class _LoginViewState extends State<LoginView> {
 
                     YasserTextField(
                       label: _selectedPortalRole == UserRole.specialist
-                          ? 'البريد المهني أو اسم الأخصائي'
-                          : 'اسم البطل أو البريد الإلكتروني',
+                          ? 'البريد الإلكتروني المهني'
+                          : 'البريد الإلكتروني',
                       hint: _selectedPortalRole == UserRole.specialist
                           ? 'dr.ahmed@clinic.org'
-                          : 'مثال: يوسف أو youssef@liqaa.local',
+                          : 'youssef@example.com',
                       variant: YasserFieldVariant.email,
                       controller: _identityController,
                       focusNode: _identityFocusNode,
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'يرجى إدخال اسم المستخدم أو البريد الإلكتروني';
+                          return 'يرجى إدخال البريد الإلكتروني';
                         }
                         return null;
                       },

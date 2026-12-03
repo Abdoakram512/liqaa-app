@@ -23,7 +23,8 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("onnx", "wav", "riv")
+        noCompress += listOf("riv")
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!sherpa-onnx-wasm-web.wasm"
     }
 
     defaultConfig {
@@ -48,4 +49,20 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// Strip web-only WASM runtime bundled transitively by sherpa_onnx_web from Android builds.
+tasks.configureEach {
+    if (name.startsWith("copyFlutterAssets") || (name.startsWith("merge") && name.endsWith("Assets"))) {
+        doLast {
+            outputs.files.files.forEach { outDir ->
+                if (outDir.isDirectory) {
+                    listOf(
+                        outDir.resolve("packages/sherpa_onnx_web"),
+                        outDir.resolve("flutter_assets/packages/sherpa_onnx_web"),
+                    ).filter { it.exists() }.forEach { it.deleteRecursively() }
+                }
+            }
+        }
+    }
 }

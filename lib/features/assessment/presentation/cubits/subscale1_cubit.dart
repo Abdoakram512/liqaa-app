@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,19 +8,35 @@ import '../../../specialist/presentation/cubits/specialist_cubit.dart';
 import '../../data/subscale1_catalog.dart';
 import '../../data/subscale1_scoring.dart';
 
-enum Subscale1Phase { familiarization, training, scored, summary }
+enum Subscale1Phase {
+  familiarization,
+  stageHub,
+  stageIntro,
+  training,
+  scored,
+  stageResult,
+  summary,
+}
 
 typedef BlindAcousticObserver =
     Future<String?> Function(Subscale1ItemSpec item);
 
+typedef Subscale1RecordingStarter =
+    Future<void> Function(Subscale1ItemSpec item);
+typedef Subscale1RecordingStopper =
+    Future<String?> Function(Subscale1ItemSpec item);
+typedef Subscale1RecordingCanceller = Future<void> Function();
+
 class Subscale1State extends Equatable {
   final AssessmentRecord assessment;
   final Subscale1Phase phase;
+  final Subscale1DimensionId activeDimension;
   final int trainingIndex;
   final int scoredIndex;
   final bool familiarizationCompleted;
   final bool trainingCompleted;
   final Map<String, SubscaleItemResponse> responsesById;
+  final bool isRecordingAudio;
   final bool isObservingAudio;
   final AssessmentSyncState syncState;
   final String? statusBannerMessage;
@@ -26,11 +44,13 @@ class Subscale1State extends Equatable {
   const Subscale1State({
     required this.assessment,
     this.phase = Subscale1Phase.familiarization,
+    this.activeDimension = Subscale1DimensionId.attentionToWords,
     this.trainingIndex = 0,
     this.scoredIndex = 0,
     this.familiarizationCompleted = false,
     this.trainingCompleted = false,
     this.responsesById = const {},
+    this.isRecordingAudio = false,
     this.isObservingAudio = false,
     this.syncState = AssessmentSyncState.cloudConfirmed,
     this.statusBannerMessage,
@@ -55,14 +75,29 @@ class Subscale1State extends Equatable {
   Subscale1ScoreSummary get summary =>
       Subscale1Scoring.computeSummary(scoredResponses);
 
+  bool isDimensionCompleted(Subscale1DimensionId dim) {
+    final items = Subscale1Catalog.itemsForDimension(dim);
+    return items.every(
+      (item) => responseFor(item.itemId)?.isConfirmedScored ?? false,
+    );
+  }
+
+  int dimensionConfirmedCount(Subscale1DimensionId dim) {
+    return Subscale1Catalog.itemsForDimension(dim)
+        .where((item) => responseFor(item.itemId)?.isConfirmedScored ?? false)
+        .length;
+  }
+
   Subscale1State copyWith({
     AssessmentRecord? assessment,
     Subscale1Phase? phase,
+    Subscale1DimensionId? activeDimension,
     int? trainingIndex,
     int? scoredIndex,
     bool? familiarizationCompleted,
     bool? trainingCompleted,
     Map<String, SubscaleItemResponse>? responsesById,
+    bool? isRecordingAudio,
     bool? isObservingAudio,
     AssessmentSyncState? syncState,
     String? statusBannerMessage,
@@ -71,12 +106,14 @@ class Subscale1State extends Equatable {
     return Subscale1State(
       assessment: assessment ?? this.assessment,
       phase: phase ?? this.phase,
+      activeDimension: activeDimension ?? this.activeDimension,
       trainingIndex: trainingIndex ?? this.trainingIndex,
       scoredIndex: scoredIndex ?? this.scoredIndex,
       familiarizationCompleted:
           familiarizationCompleted ?? this.familiarizationCompleted,
       trainingCompleted: trainingCompleted ?? this.trainingCompleted,
       responsesById: responsesById ?? this.responsesById,
+      isRecordingAudio: isRecordingAudio ?? this.isRecordingAudio,
       isObservingAudio: isObservingAudio ?? this.isObservingAudio,
       syncState: syncState ?? this.syncState,
       statusBannerMessage: clearStatusBanner
@@ -89,11 +126,13 @@ class Subscale1State extends Equatable {
   List<Object?> get props => [
     assessment,
     phase,
+    activeDimension,
     trainingIndex,
     scoredIndex,
     familiarizationCompleted,
     trainingCompleted,
     responsesById,
+    isRecordingAudio,
     isObservingAudio,
     syncState,
     statusBannerMessage,
@@ -103,14 +142,26 @@ class Subscale1State extends Equatable {
 class Subscale1Cubit extends Cubit<Subscale1State> {
   final SpecialistCubit? _specialistCubit;
   final BlindAcousticObserver? _acousticObserver;
+  final Subscale1RecordingStarter? _recordingStarter;
+  final Subscale1RecordingStopper? _recordingStopper;
+  final Subscale1RecordingCanceller? _recordingCanceller;
 
   Subscale1Cubit({
     required AssessmentRecord initialAssessment,
     SpecialistCubit? specialistCubit,
     BlindAcousticObserver? acousticObserver,
+    Subscale1RecordingStarter? recordingStarter,
+    Subscale1RecordingStopper? recordingStopper,
+    Subscale1RecordingCanceller? recordingCanceller,
   }) : _specialistCubit = specialistCubit,
        _acousticObserver = acousticObserver,
+       _recordingStarter = recordingStarter,
+       _recordingStopper = recordingStopper,
+       _recordingCanceller = recordingCanceller,
        super(_restoreInitialState(initialAssessment, specialistCubit));
+
+  bool get supportsInteractiveRecording =>
+      _recordingStarter != null && _recordingStopper != null;
 
   static Subscale1State _restoreInitialState(
     AssessmentRecord assessment,
@@ -131,14 +182,15 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
       0,
       Subscale1Catalog.scoredItems.length - 1,
     );
+    final restoredDim = Subscale1Catalog.scoredItems[itemIdx].dimension;
 
     final Subscale1Phase initialPhase;
     if (assessment.completionStatus == AssessmentCompletionStatus.completed) {
       initialPhase = Subscale1Phase.summary;
-    } else if (trainDone) {
-      initialPhase = Subscale1Phase.scored;
+    } else if (trainDone || map.isNotEmpty) {
+      initialPhase = Subscale1Phase.stageHub;
     } else if (famDone) {
-      initialPhase = Subscale1Phase.training;
+      initialPhase = Subscale1Phase.stageHub;
     } else {
       initialPhase = Subscale1Phase.familiarization;
     }
@@ -150,6 +202,7 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
     return Subscale1State(
       assessment: assessment,
       phase: initialPhase,
+      activeDimension: restoredDim,
       scoredIndex: itemIdx,
       familiarizationCompleted: famDone,
       trainingCompleted: trainDone,
@@ -159,22 +212,58 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
   }
 
   Future<void> completeFamiliarization({bool skipped = false}) async {
+    await cancelInteractiveRecordingIfActive();
     emit(
       state.copyWith(
         familiarizationCompleted: true,
-        phase: Subscale1Phase.training,
-        trainingIndex: 0,
+        phase: Subscale1Phase.stageHub,
+        activeDimension: Subscale1DimensionId.attentionToWords,
         statusBannerMessage: skipped ? 'تم تخطي التهيئة الأولية.' : null,
+        clearStatusBanner: !skipped,
       ),
     );
     await _persistCheckpoint();
   }
 
+  Future<void> openStageHub() async {
+    await cancelInteractiveRecordingIfActive();
+    emit(
+      state.copyWith(phase: Subscale1Phase.stageHub, clearStatusBanner: true),
+    );
+  }
+
+  Future<void> enterStage(Subscale1DimensionId dimension) async {
+    await cancelInteractiveRecordingIfActive();
+    emit(
+      state.copyWith(
+        phase: Subscale1Phase.stageIntro,
+        activeDimension: dimension,
+        clearStatusBanner: true,
+      ),
+    );
+  }
+
+  Future<void> beginStageTasks({bool skipTrainingIfDone = false}) async {
+    await cancelInteractiveRecordingIfActive();
+    final dim = state.activeDimension;
+    if (dim == Subscale1DimensionId.attentionToWords &&
+        (!skipTrainingIfDone || !state.trainingCompleted)) {
+      await goToTrainingIndex(0);
+      return;
+    }
+    final firstIdx = Subscale1Catalog.scoredItems.indexWhere(
+      (i) => i.dimension == dim,
+    );
+    await jumpToScoredItem(firstIdx < 0 ? 0 : firstIdx);
+  }
+
   Future<void> goToTrainingIndex(int index) async {
+    await cancelInteractiveRecordingIfActive();
     final clamped = index.clamp(0, Subscale1Catalog.trainingItems.length - 1);
     emit(
       state.copyWith(
         phase: Subscale1Phase.training,
+        activeDimension: Subscale1DimensionId.attentionToWords,
         trainingIndex: clamped,
         clearStatusBanner: true,
       ),
@@ -183,24 +272,19 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
   }
 
   Future<void> startScoredItems({int index = 0}) async {
-    final clamped = index.clamp(0, Subscale1Catalog.scoredItems.length - 1);
-    emit(
-      state.copyWith(
-        trainingCompleted: true,
-        phase: Subscale1Phase.scored,
-        scoredIndex: clamped,
-        clearStatusBanner: true,
-      ),
-    );
-    await _persistCheckpoint();
+    await jumpToScoredItem(index);
   }
 
   Future<void> jumpToScoredItem(int index) async {
+    await cancelInteractiveRecordingIfActive();
     final clamped = index.clamp(0, Subscale1Catalog.scoredItems.length - 1);
+    final dim = Subscale1Catalog.scoredItems[clamped].dimension;
     emit(
       state.copyWith(
         trainingCompleted: true,
+        familiarizationCompleted: true,
         phase: Subscale1Phase.scored,
+        activeDimension: dim,
         scoredIndex: clamped,
         clearStatusBanner: true,
       ),
@@ -287,8 +371,89 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
     await _persistCheckpoint();
   }
 
+  Future<void> startInteractiveRecording() async {
+    if (state.isRecordingAudio || state.isObservingAudio) return;
+    final starter = _recordingStarter;
+    if (starter == null) {
+      await runBlindAcousticObservation();
+      return;
+    }
+
+    final item = state.currentItem;
+    emit(state.copyWith(isRecordingAudio: true, clearStatusBanner: true));
+    try {
+      await starter(item);
+    } catch (e) {
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          isRecordingAudio: false,
+          statusBannerMessage:
+              'تعذّر بدء تسجيل الصوت ($e). يظل تقييم الفاحص متاحًا.',
+        ),
+      );
+    }
+  }
+
+  Future<void> stopInteractiveRecordingAndAnalyze() async {
+    if (!state.isRecordingAudio || _recordingStopper == null) return;
+    final item = state.currentItem;
+    emit(
+      state.copyWith(
+        isRecordingAudio: false,
+        isObservingAudio: true,
+        clearStatusBanner: true,
+      ),
+    );
+    try {
+      final resultSummary = await _recordingStopper(item);
+      if (isClosed) return;
+      final prev = state.responsesById[item.itemId];
+      final updated = SubscaleItemResponse(
+        itemId: item.itemId,
+        dimensionId: item.dimension.id,
+        isTraining: item.isTraining,
+        selectedChoice: prev?.selectedChoice,
+        examinerScore: prev?.examinerScore,
+        acousticSummary: resultSummary,
+        isTechnicalRetry: prev?.isTechnicalRetry ?? false,
+        notes: prev?.notes,
+        updatedAt: DateTime.now(),
+      );
+      _updateResponse(updated);
+      emit(state.copyWith(isObservingAudio: false));
+      await _persistCheckpoint();
+    } catch (e) {
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          isRecordingAudio: false,
+          isObservingAudio: false,
+          statusBannerMessage:
+              'تعذّر تحليل التسجيل ($e). يظل تقييم الفاحص متاحًا.',
+        ),
+      );
+    }
+  }
+
+  Future<void> cancelInteractiveRecordingIfActive() async {
+    if (!state.isRecordingAudio) return;
+    emit(state.copyWith(isRecordingAudio: false, clearStatusBanner: true));
+    try {
+      await _recordingCanceller?.call();
+    } catch (_) {}
+  }
+
   Future<void> runBlindAcousticObservation() async {
     if (state.isObservingAudio) return;
+    if (_recordingStarter != null && !state.isRecordingAudio) {
+      await startInteractiveRecording();
+      return;
+    }
+    if (state.isRecordingAudio) {
+      await stopInteractiveRecordingAndAnalyze();
+      return;
+    }
     final observer = _acousticObserver;
     if (observer == null) {
       emit(
@@ -332,6 +497,12 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
   }
 
   Future<void> nextStep() async {
+    await cancelInteractiveRecordingIfActive();
+    if (state.phase == Subscale1Phase.stageIntro) {
+      await beginStageTasks();
+      return;
+    }
+
     if (state.phase == Subscale1Phase.training) {
       if (state.trainingIndex < Subscale1Catalog.trainingItems.length - 1) {
         await goToTrainingIndex(state.trainingIndex + 1);
@@ -342,33 +513,91 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
     }
 
     if (state.phase == Subscale1Phase.scored) {
-      if (state.scoredIndex < Subscale1Catalog.scoredItems.length - 1) {
-        await jumpToScoredItem(state.scoredIndex + 1);
+      final currItem = state.currentItem;
+      final isLastInDimension =
+          state.scoredIndex == Subscale1Catalog.scoredItems.length - 1 ||
+          Subscale1Catalog.scoredItems[state.scoredIndex + 1].dimension !=
+              currItem.dimension;
+      if (isLastInDimension) {
+        emit(
+          state.copyWith(
+            phase: Subscale1Phase.stageResult,
+            activeDimension: currItem.dimension,
+            clearStatusBanner: true,
+          ),
+        );
+        await _persistCheckpoint();
       } else {
-        await openSummary();
+        await jumpToScoredItem(state.scoredIndex + 1);
       }
+      return;
+    }
+
+    if (state.phase == Subscale1Phase.stageResult) {
+      await continueToNextStageOrSummary();
+    }
+  }
+
+  Future<void> continueToNextStageOrSummary() async {
+    await cancelInteractiveRecordingIfActive();
+    const dims = Subscale1DimensionId.values;
+    final idx = dims.indexOf(state.activeDimension);
+    if (idx >= 0 && idx < dims.length - 1) {
+      await enterStage(dims[idx + 1]);
+    } else {
+      await openSummary();
     }
   }
 
   Future<void> previousStep() async {
+    await cancelInteractiveRecordingIfActive();
     if (state.phase == Subscale1Phase.summary) {
-      await jumpToScoredItem(Subscale1Catalog.scoredItems.length - 1);
+      emit(
+        state.copyWith(
+          phase: Subscale1Phase.stageResult,
+          activeDimension: Subscale1DimensionId.figureGround,
+          clearStatusBanner: true,
+        ),
+      );
+      return;
+    }
+    if (state.phase == Subscale1Phase.stageResult) {
+      final lastDimIdx = Subscale1Catalog.scoredItems.lastIndexWhere(
+        (i) => i.dimension == state.activeDimension,
+      );
+      await jumpToScoredItem(lastDimIdx < 0 ? 0 : lastDimIdx);
       return;
     }
     if (state.phase == Subscale1Phase.scored) {
-      if (state.scoredIndex > 0) {
+      final currDim = state.currentItem.dimension;
+      final prevIsSameDim =
+          state.scoredIndex > 0 &&
+          Subscale1Catalog.scoredItems[state.scoredIndex - 1].dimension ==
+              currDim;
+      if (prevIsSameDim) {
         await jumpToScoredItem(state.scoredIndex - 1);
-      } else {
+      } else if (currDim == Subscale1DimensionId.attentionToWords) {
         await goToTrainingIndex(Subscale1Catalog.trainingItems.length - 1);
+      } else {
+        await enterStage(currDim);
       }
       return;
     }
-    if (state.phase == Subscale1Phase.training && state.trainingIndex > 0) {
-      await goToTrainingIndex(state.trainingIndex - 1);
+    if (state.phase == Subscale1Phase.training) {
+      if (state.trainingIndex > 0) {
+        await goToTrainingIndex(state.trainingIndex - 1);
+      } else {
+        await enterStage(Subscale1DimensionId.attentionToWords);
+      }
+      return;
+    }
+    if (state.phase == Subscale1Phase.stageIntro) {
+      await openStageHub();
     }
   }
 
   Future<void> openSummary() async {
+    await cancelInteractiveRecordingIfActive();
     emit(
       state.copyWith(phase: Subscale1Phase.summary, clearStatusBanner: true),
     );
@@ -414,5 +643,11 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
       emit(state.copyWith(syncState: sync));
     }
     return sync;
+  }
+
+  @override
+  Future<void> close() async {
+    await cancelInteractiveRecordingIfActive();
+    return super.close();
   }
 }

@@ -65,7 +65,8 @@ class _CaseDetailViewState extends State<CaseDetailView> {
   }
 
   Future<void> _handleStartGuidedSession(SpecialistCase item) async {
-    final session = await context.read<SpecialistCubit>().startGuidedSession(
+    final cubit = context.read<SpecialistCubit>();
+    final session = await cubit.startGuidedSession(
       caseId: item.id,
       targetPhonemes: item.targetPhonemes,
     );
@@ -82,7 +83,7 @@ class _CaseDetailViewState extends State<CaseDetailView> {
     );
     await context.push(uri.toString());
     if (mounted) {
-      await context.read<SpecialistCubit>().loadWorkspace();
+      await cubit.completeSession(caseId: item.id, sessionId: session.id);
     }
   }
 
@@ -239,6 +240,59 @@ class _CaseDetailViewState extends State<CaseDetailView> {
     }
   }
 
+  Future<void> _handleEditNote(SpecialistNoteEntry note) async {
+    final controller = TextEditingController(text: note.content);
+    final updatedText = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تعديل الملاحظة الإكلينيكية'),
+          content: TextField(
+            controller: controller,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              labelText: 'نص الملاحظة',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final t = controller.text.trim();
+                if (t.isNotEmpty) Navigator.of(ctx).pop(t);
+              },
+              child: const Text('حفظ التعديل'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (updatedText == null || !mounted) return;
+    await context.read<SpecialistCubit>().updateCaseNote(
+      note: note,
+      content: updatedText,
+    );
+    if (mounted) {
+      showYasserSnackBar(context, message: 'تم تحديث الملاحظة');
+    }
+  }
+
+  Future<void> _handleDeleteNote(SpecialistNoteEntry note) async {
+    await context.read<SpecialistCubit>().deleteCaseNote(
+      caseId: note.caseId,
+      noteId: note.id,
+    );
+    if (mounted) {
+      showYasserSnackBar(context, message: 'تم حذف الملاحظة');
+    }
+  }
+
   String _formatDate(DateTime dt) {
     final y = dt.year;
     final m = dt.month.toString().padLeft(2, '0');
@@ -298,6 +352,7 @@ class _CaseDetailViewState extends State<CaseDetailView> {
               }
 
               final summary = state.summaryForCase(item.id);
+              final sessions = state.sessionsForCase(item.id);
               final attempts = state.attemptsForCase(item.id);
               final notes = state.notesForCase(item.id);
               final assessments = state.assessmentsForCase(item.id);
@@ -317,7 +372,9 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                       delegate: SliverChildListDelegate([
                         _buildHeaderBar(context, item),
                         SizedBox(height: 14.h),
-                        _buildProfileCard(item, summary),
+                        _buildIdentityCard(item),
+                        SizedBox(height: 12.h),
+                        _buildStatsAndPhonemesCard(item, summary),
                         SizedBox(height: 14.h),
 
                         // Guided Session CTA
@@ -329,6 +386,47 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                           icon: Icons.mic_external_on_rounded,
                           onPressed: () => _handleStartGuidedSession(item),
                         ),
+
+                        SizedBox(height: 20.h),
+
+                        // Chronological Session History
+                        Text(
+                          'سجل الجلسات التدريبية (${sessions.length})',
+                          style: AppTextStyles.headlineSmall,
+                        ),
+                        SizedBox(height: 8.h),
+                        if (sessions.isEmpty)
+                          YasserSurfaceCard(
+                            backgroundColor: AppColors.surfaceVariant,
+                            padding: EdgeInsets.all(14.w),
+                            radius: AppSpacing.radiusM,
+                            lipDepth: 2.0,
+                            child: Text(
+                              'لم تبدأ جلسات تدريب نطق لهذه الحالة بعد.',
+                              style: AppTextStyles.bodySmall,
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        else
+                          for (final session in sessions)
+                            Padding(
+                              padding: EdgeInsets.only(bottom: 8.h),
+                              child: _SessionHistoryTile(
+                                session: session,
+                                linkedAttemptsCount: attempts
+                                    .where((a) => a.sessionId == session.id)
+                                    .length,
+                                formatDate: _formatDate,
+                                onCompleteSession: session.completedAt == null
+                                    ? () => context
+                                          .read<SpecialistCubit>()
+                                          .completeSession(
+                                            caseId: item.id,
+                                            sessionId: session.id,
+                                          )
+                                    : null,
+                              ),
+                            ),
 
                         SizedBox(height: 20.h),
 
@@ -371,26 +469,55 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                                 for (final n in notes)
                                   Padding(
                                     padding: EdgeInsets.only(top: 10.h),
-                                    child: Column(
+                                    child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          _formatDate(n.createdAt),
-                                          textDirection: TextDirection.ltr,
-                                          style: AppTextStyles.labelSmall
-                                              .copyWith(
-                                                color: AppColors.secondaryDark,
-                                                fontWeight: FontWeight.w700,
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                _formatDate(n.createdAt),
+                                                textDirection:
+                                                    TextDirection.ltr,
+                                                style: AppTextStyles.labelSmall
+                                                    .copyWith(
+                                                      color: AppColors
+                                                          .secondaryDark,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
                                               ),
+                                              SizedBox(height: 2.h),
+                                              Text(
+                                                n.content,
+                                                style: AppTextStyles.bodySmall
+                                                    .copyWith(
+                                                      color:
+                                                          AppColors.textPrimary,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                        SizedBox(height: 2.h),
-                                        Text(
-                                          n.content,
-                                          style: AppTextStyles.bodySmall
-                                              .copyWith(
-                                                color: AppColors.textPrimary,
-                                              ),
+                                        IconButton(
+                                          tooltip: 'تعديل الملاحظة',
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 18,
+                                          ),
+                                          onPressed: () => _handleEditNote(n),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'حذف الملاحظة',
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 18,
+                                            color: AppColors.error,
+                                          ),
+                                          onPressed: () => _handleDeleteNote(n),
                                         ),
                                       ],
                                     ),
@@ -530,22 +657,22 @@ class _CaseDetailViewState extends State<CaseDetailView> {
     );
   }
 
-  Widget _buildProfileCard(SpecialistCase item, CaseProgressSummary summary) {
+  Widget _buildIdentityCard(SpecialistCase item) {
     return YasserSurfaceCard(
-      padding: EdgeInsets.all(18.w),
+      padding: EdgeInsets.all(16.w),
       radius: AppSpacing.radiusXL,
-      lipDepth: 4.0,
+      lipDepth: 3.0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 50,
+                height: 50,
                 decoration: ShapeDecoration(
                   color: AppColors.secondarySoft,
-                  shape: YasserShapes.squircle(18),
+                  shape: YasserShapes.squircle(16),
                 ),
                 child: Center(
                   child: Text(
@@ -556,66 +683,124 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                   ),
                 ),
               ),
-              SizedBox(width: 14.w),
+              SizedBox(width: 12.w),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.childName, style: AppTextStyles.headlineMedium),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.childName,
+                            style: AppTextStyles.headlineSmall.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            item.status.arabicLabel,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.primaryDeep,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 3.h),
                     Text(
                       item.birthDate != null
-                          ? 'تاريخ الميلاد: ${item.birthDate!.day.toString().padLeft(2, '0')} / ${item.birthDate!.month.toString().padLeft(2, '0')} / ${item.birthDate!.year}'
-                          : 'تاريخ الميلاد: غير مسجل${item.ageYears > 0 ? " • العمر المسجل: ${item.ageYears} سنوات" : ""}',
+                          ? 'تاريخ الميلاد: ${_formatDayMonthYear(item.birthDate!)}'
+                          : 'العمر المسجل: ${item.ageYears > 0 ? "${item.ageYears} سنوات" : "غير محدد"}',
                       style: AppTextStyles.bodySmall,
-                    ),
-                    Text(
-                      'النوع: ${item.gender?.arabicLabel ?? "غير محدد"} • نوع الحالة: ${item.caseType?.arabicLabel ?? "غير محدد"}${item.caseTypeDetail?.isNotEmpty == true ? " (${item.caseTypeDetail})" : ""}',
-                      style: AppTextStyles.labelSmall,
-                    ),
-                    const Divider(color: AppColors.borderSoft, height: 14),
-                    Text(
-                      'بيانات التدريب في تطبيق لقاء — الحالة: ${item.status.arabicLabel} • ولي الأمر: ${item.guardianPhone?.isNotEmpty == true ? item.guardianPhone : "غير مسجل"}',
-                      style: AppTextStyles.labelSmall,
-                    ),
-                    Text(
-                      'تاريخ التسجيل: ${_formatDate(item.createdAt)} • آخر تحديث: ${_formatDate(item.updatedAt)}',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
+          SizedBox(height: 10.h),
+          Text(
+            'النوع: ${item.gender?.arabicLabel ?? "غير محدد"} • نوع الحالة: ${item.caseType?.arabicLabel ?? "غير محدد"}${item.caseTypeDetail?.isNotEmpty == true ? " (${item.caseTypeDetail})" : ""}',
+            style: AppTextStyles.labelSmall,
+          ),
+          Text(
+            'هاتف ولي الأمر: ${item.guardianPhone?.isNotEmpty == true ? item.guardianPhone : "غير مسجل"}',
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
           if (item.clinicalNotes.trim().isNotEmpty) ...[
-            SizedBox(height: 12.h),
-            DecoratedBox(
+            SizedBox(height: 8.h),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(10.w),
               decoration: ShapeDecoration(
                 color: AppColors.surfaceVariant,
-                shape: YasserShapes.squircle(12),
+                shape: YasserShapes.squircle(10),
               ),
-              child: Padding(
-                padding: EdgeInsets.all(10.w),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ملخص ملاحظات الملف',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(item.clinicalNotes, style: AppTextStyles.bodySmall),
-                  ],
-                ),
-              ),
+              child: Text(item.clinicalNotes, style: AppTextStyles.bodySmall),
             ),
           ],
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.only(bottom: 4.h),
+              title: Text(
+                'تواريخ التسجيل والتحديث',
+                style: AppTextStyles.labelMedium.copyWith(
+                  color: AppColors.secondaryDeep,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'تاريخ التسجيل: ${_formatDate(item.createdAt)}\nآخر تحديث: ${_formatDate(item.updatedAt)}',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsAndPhonemesCard(
+    SpecialistCase item,
+    CaseProgressSummary summary,
+  ) {
+    return YasserSurfaceCard(
+      padding: EdgeInsets.all(16.w),
+      radius: AppSpacing.radiusXL,
+      lipDepth: 3.0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           if (item.targetPhonemes.isNotEmpty) ...[
-            SizedBox(height: 14.h),
+            Text(
+              'الأصوات المستهدفة للتدريب',
+              style: AppTextStyles.labelMedium.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: 8.h),
             Wrap(
               spacing: 6.w,
               runSpacing: 6.h,
@@ -642,10 +827,8 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                   ),
               ],
             ),
+            const Divider(color: AppColors.borderSoft, height: 20),
           ],
-          SizedBox(height: 14.h),
-          const Divider(color: AppColors.borderSoft),
-          SizedBox(height: 8.h),
           Row(
             children: [
               Expanded(
@@ -1253,6 +1436,74 @@ class _SpecialistAssignmentsCardState
               );
             }),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SessionHistoryTile extends StatelessWidget {
+  final TrainingSessionRecord session;
+  final int linkedAttemptsCount;
+  final String Function(DateTime dt) formatDate;
+  final VoidCallback? onCompleteSession;
+
+  const _SessionHistoryTile({
+    required this.session,
+    required this.linkedAttemptsCount,
+    required this.formatDate,
+    this.onCompleteSession,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = session.completedAt != null;
+    return YasserSurfaceCard(
+      padding: EdgeInsets.all(12.w),
+      radius: AppSpacing.radiusM,
+      lipDepth: 2.0,
+      child: Row(
+        children: [
+          Icon(
+            completed ? Icons.check_circle_rounded : Icons.timelapse_rounded,
+            color: completed ? AppColors.success : AppColors.primaryDeep,
+          ),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  session.title,
+                  style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  'بدأت: ${formatDate(session.startedAt)} • محاولات مرتبطة: $linkedAttemptsCount',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  completed
+                      ? 'اكتملت: ${formatDate(session.completedAt!)}'
+                      : 'الحالة: قيد التنفيذ',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: completed
+                        ? AppColors.success
+                        : AppColors.primaryDeep,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!completed && onCompleteSession != null)
+            TextButton(
+              onPressed: onCompleteSession,
+              child: const Text('إنهاء'),
+            ),
         ],
       ),
     );

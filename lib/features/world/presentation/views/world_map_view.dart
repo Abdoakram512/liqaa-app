@@ -50,9 +50,9 @@ const List<_InstrumentRegionStation> _kStations = [
     id: 'subscale_1',
     titleAr: 'تعرف الكلمة وتمييز الأصوات',
     parentLevelAr: 'المستوى العام الأول: الوعي بالكلمة',
-    subtitleAr: 'المقياس الفرعي الأول • 4 أبعاد (18 مهمة)',
+    subtitleAr: '4 أبعاد • 18 مهمة',
     isAvailable: true,
-    anchorNormalized: Offset(0.27, 0.72),
+    anchorNormalized: Offset(0.38, 0.80),
     accentColor: AppColors.primary,
     icon: Icons.record_voice_over_rounded,
     page26Dimensions: [
@@ -66,9 +66,9 @@ const List<_InstrumentRegionStation> _kStations = [
     id: 'subscale_2',
     titleAr: 'الوعي بالمقاطع',
     parentLevelAr: 'المستوى العام الأول: الوعي بالكلمة',
-    subtitleAr: 'المقياس الفرعي الثاني • 3 أبعاد',
+    subtitleAr: '3 أبعاد',
     isAvailable: false,
-    anchorNormalized: Offset(0.74, 0.62),
+    anchorNormalized: Offset(0.66, 0.62),
     accentColor: AppColors.worldGardenAccent,
     icon: Icons.segment_rounded,
     page26Dimensions: [
@@ -81,9 +81,9 @@ const List<_InstrumentRegionStation> _kStations = [
     id: 'subscale_3',
     titleAr: 'الوعي بالسجع والجناس',
     parentLevelAr: 'المستوى العام الأول: الوعي بالكلمة',
-    subtitleAr: 'المقياس الفرعي الثالث • 3 أبعاد',
+    subtitleAr: '3 أبعاد',
     isAvailable: false,
-    anchorNormalized: Offset(0.30, 0.48),
+    anchorNormalized: Offset(0.34, 0.45),
     accentColor: AppColors.accentSky,
     icon: Icons.music_note_rounded,
     page26Dimensions: ['الوعي بالجناس', 'الوعي بالسجع', 'توليد كلمات جديدة'],
@@ -92,9 +92,9 @@ const List<_InstrumentRegionStation> _kStations = [
     id: 'subscale_4',
     titleAr: 'الوعي الفونيمي',
     parentLevelAr: 'المستوى العام الثاني: الوعي الفونيمي',
-    subtitleAr: 'المستوى العام الثاني • 6 أبعاد',
+    subtitleAr: '6 أبعاد',
     isAvailable: false,
-    anchorNormalized: Offset(0.62, 0.21),
+    anchorNormalized: Offset(0.50, 0.175),
     accentColor: AppColors.secondaryDeep,
     icon: Icons.auto_awesome_rounded,
     page26Dimensions: [
@@ -250,32 +250,75 @@ class _WorldMapViewState extends State<WorldMapView>
                 ),
                 SizedBox(height: 12.h),
                 Text(
-                  'يتضمن هذا المقياس الفرعي أربعة أبعاد معتمدة من الدليل:',
-                  style: AppTextStyles.bodyMedium,
+                  'المراحل الأربع للمقياس الفرعي الأول:',
+                  style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 SizedBox(height: 8.h),
                 for (int i = 0; i < station.page26Dimensions.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 6.h),
+                  Container(
+                    margin: EdgeInsets.only(bottom: 6.h),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 10.w,
+                      vertical: 8.h,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: AppColors.surface,
+                      shape: YasserShapes.squircle(
+                        12,
+                        side: BorderSide(
+                          color: i == 0
+                              ? AppColors.primary.withValues(alpha: 0.45)
+                              : AppColors.borderSoft,
+                        ),
+                      ),
+                    ),
                     child: Row(
                       children: [
                         CircleAvatar(
-                          radius: 11,
-                          backgroundColor: AppColors.primarySoft,
+                          radius: 12,
+                          backgroundColor: i == 0
+                              ? AppColors.primarySoft
+                              : AppColors.surfaceVariant,
                           child: Text(
                             '${i + 1}',
                             style: AppTextStyles.labelSmall.copyWith(
-                              color: AppColors.primaryDeep,
+                              color: i == 0
+                                  ? AppColors.primaryDeep
+                                  : AppColors.textSecondary,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
-                        SizedBox(width: 8.w),
+                        SizedBox(width: 10.w),
                         Expanded(
                           child: Text(
                             station.page26Dimensions[i],
                             style: AppTextStyles.bodyMedium.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: i == 0
+                                ? AppColors.primarySoft
+                                : AppColors.surfaceVariant,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            i == 0 ? 'تبدأ بها الرحلة' : 'مرحلة مستقلة',
+                            style: AppTextStyles.labelSmall.copyWith(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: i == 0
+                                  ? AppColors.primaryDeep
+                                  : AppColors.textSecondary,
                             ),
                           ),
                         ),
@@ -433,7 +476,7 @@ class _WorldMapViewState extends State<WorldMapView>
         children: [
           if (widget.caseId != null && widget.caseId!.isNotEmpty)
             Container(
-              margin: EdgeInsets.fromLTRB(14.w, 8.h, 14.w, 4.h),
+              margin: EdgeInsets.fromLTRB(14.w, 6.h, 14.w, 2.h),
               padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
               decoration: ShapeDecoration(
                 color: AppColors.primarySoft,
@@ -445,6 +488,7 @@ class _WorldMapViewState extends State<WorldMapView>
                 ),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const Icon(
                     Icons.medical_services_outlined,
@@ -453,17 +497,40 @@ class _WorldMapViewState extends State<WorldMapView>
                   ),
                   SizedBox(width: 8.w),
                   Expanded(
-                    child: Text(
-                      'وضع الأخصائي • ${widget.caseName ?? widget.caseId}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.labelMedium.copyWith(
-                        color: AppColors.primaryDeep,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'وضع الأخصائي',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.primaryDeep,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          widget.caseName ?? widget.caseId!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.labelLarge.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  SizedBox(width: 6.w),
                   TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     onPressed:
                         widget.onReturnToCase ??
                         () {
@@ -477,7 +544,7 @@ class _WorldMapViewState extends State<WorldMapView>
                         },
                     icon: const Icon(
                       Icons.arrow_back_ios_new_rounded,
-                      size: 14,
+                      size: 13,
                     ),
                     label: const Text('العودة لملف الحالة'),
                   ),
@@ -544,14 +611,29 @@ class _WorldMapViewState extends State<WorldMapView>
                           final w = constraints.maxWidth;
                           final h = constraints.maxHeight;
                           final focused = _focusedStation;
-                          final walkerLeft =
-                              (focused.anchorNormalized.dx * w - 26)
-                                  .clamp(8.0, math.max(8.0, w - 60))
-                                  .toDouble();
-                          final walkerTop =
-                              (focused.anchorNormalized.dy * h - 84)
-                                  .clamp(8.0, math.max(8.0, h - 86))
-                                  .toDouble();
+                          final activeAnchor = focused.id == 'subscale_1'
+                              ? Offset(
+                                  (focused.anchorNormalized.dx * w + 96).clamp(
+                                    8.0,
+                                    math.max(8.0, w - 58),
+                                  ),
+                                  (focused.anchorNormalized.dy * h - 24).clamp(
+                                    38.0,
+                                    math.max(38.0, h - 60),
+                                  ),
+                                )
+                              : Offset(
+                                  (focused.anchorNormalized.dx * w - 26).clamp(
+                                    8.0,
+                                    math.max(8.0, w - 58),
+                                  ),
+                                  (focused.anchorNormalized.dy * h - 76).clamp(
+                                    38.0,
+                                    math.max(38.0, h - 60),
+                                  ),
+                                );
+                          final walkerLeft = activeAnchor.dx.toDouble();
+                          final walkerTop = activeAnchor.dy.toDouble();
 
                           return Stack(
                             children: [
@@ -574,25 +656,25 @@ class _WorldMapViewState extends State<WorldMapView>
                                 ),
                               ),
 
-                              // Top level pill: المستوى العام الثاني: الوعي الفونيمي
-                              Positioned(
-                                top: 10,
+                              // Top Level 2 band header (without duplicate 'قريبًا' badge overlapping card)
+                              const Positioned(
+                                top: 8,
                                 right: 12,
-                                child: _RegionBannerChip(
-                                  title: 'الوعي الفونيمي',
-                                  badge: 'قريبًا',
+                                child: _LevelHeaderChip(
+                                  levelTag: 'المستوى العام الثاني',
+                                  title: 'مقياس الوعي الفونيمي',
                                   color: AppColors.secondaryDeep,
                                   bgColor: AppColors.secondaryUltraLight,
                                 ),
                               ),
 
-                              // Mid level pill: المستوى العام الأول: الوعي بالكلمة
+                              // Level 1 band header pinned cleanly above the Level 1 meadow trail
                               Positioned(
-                                top: h * 0.37,
+                                top: h * 0.295,
                                 right: 12,
-                                child: _RegionBannerChip(
+                                child: const _LevelHeaderChip(
+                                  levelTag: 'المستوى العام الأول',
                                   title: 'الوعي بالكلمة',
-                                  badge: 'متاح الآن',
                                   color: AppColors.primaryDeep,
                                   bgColor: AppColors.primarySoft,
                                 ),
@@ -601,17 +683,17 @@ class _WorldMapViewState extends State<WorldMapView>
                               ..._kStations.map((station) {
                                 final isFocused =
                                     _focusedStationId == station.id;
-                                final cardW = w < 350 ? 124.0 : 144.0;
+                                final cardW = w < 350 ? 148.0 : 168.0;
                                 final left =
                                     (station.anchorNormalized.dx * w -
                                             cardW / 2)
                                         .clamp(
-                                          6.0,
-                                          math.max(6.0, w - cardW - 6),
+                                          8.0,
+                                          math.max(8.0, w - cardW - 8),
                                         )
                                         .toDouble();
                                 final top =
-                                    (station.anchorNormalized.dy * h - 34)
+                                    (station.anchorNormalized.dy * h - 36)
                                         .clamp(38.0, math.max(38.0, h - 86))
                                         .toDouble();
 
@@ -631,17 +713,17 @@ class _WorldMapViewState extends State<WorldMapView>
                                           context,
                                           const Duration(milliseconds: 200),
                                         ),
-                                        scale: isFocused ? 1.05 : 1.0,
+                                        scale: isFocused ? 1.04 : 1.0,
                                         child: Container(
                                           width: cardW,
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 7,
+                                            horizontal: 10,
+                                            vertical: 8,
                                           ),
                                           decoration: ShapeDecoration(
                                             color: station.isAvailable
                                                 ? Colors.white.withValues(
-                                                    alpha: 0.98,
+                                                    alpha: 0.99,
                                                   )
                                                 : Colors.white.withValues(
                                                     alpha: 0.88,
@@ -655,7 +737,7 @@ class _WorldMapViewState extends State<WorldMapView>
                                                           ? AppColors.primary
                                                           : AppColors
                                                                 .borderSoft),
-                                                width: isFocused ? 2.4 : 1.4,
+                                                width: isFocused ? 2.4 : 1.3,
                                               ),
                                             ),
                                             shadows: const [
@@ -671,20 +753,19 @@ class _WorldMapViewState extends State<WorldMapView>
                                             children: [
                                               Row(
                                                 mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                mainAxisSize: MainAxisSize.min,
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
                                                 children: [
                                                   Icon(
                                                     station.icon,
                                                     size: 16,
                                                     color: station.accentColor,
                                                   ),
-                                                  const SizedBox(width: 4),
                                                   Container(
                                                     padding:
                                                         const EdgeInsets.symmetric(
-                                                          horizontal: 6,
-                                                          vertical: 1.5,
+                                                          horizontal: 7,
+                                                          vertical: 2,
                                                         ),
                                                     decoration: BoxDecoration(
                                                       color: station.isAvailable
@@ -697,29 +778,49 @@ class _WorldMapViewState extends State<WorldMapView>
                                                             10,
                                                           ),
                                                     ),
-                                                    child: Text(
-                                                      station.isAvailable
-                                                          ? 'ابدأ'
-                                                          : 'قريبًا',
-                                                      style: AppTextStyles
-                                                          .labelSmall
-                                                          .copyWith(
-                                                            fontSize: 9.5,
-                                                            fontWeight:
-                                                                FontWeight.w800,
-                                                            color:
-                                                                station
-                                                                    .isAvailable
-                                                                ? AppColors
-                                                                      .primaryDeep
-                                                                : AppColors
-                                                                      .secondaryDeep,
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        if (!station
+                                                            .isAvailable) ...[
+                                                          Icon(
+                                                            Icons
+                                                                .lock_outline_rounded,
+                                                            size: 10,
+                                                            color: AppColors
+                                                                .secondaryDeep,
                                                           ),
+                                                          const SizedBox(
+                                                            width: 3,
+                                                          ),
+                                                        ],
+                                                        Text(
+                                                          station.isAvailable
+                                                              ? 'متاح الآن'
+                                                              : 'قريبًا',
+                                                          style: AppTextStyles
+                                                              .labelSmall
+                                                              .copyWith(
+                                                                fontSize: 9.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w800,
+                                                                color:
+                                                                    station
+                                                                        .isAvailable
+                                                                    ? AppColors
+                                                                          .primaryDeep
+                                                                    : AppColors
+                                                                          .secondaryDeep,
+                                                              ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 ],
                                               ),
-                                              const SizedBox(height: 3),
+                                              const SizedBox(height: 4),
                                               Text(
                                                 station.titleAr,
                                                 textAlign: TextAlign.center,
@@ -730,8 +831,19 @@ class _WorldMapViewState extends State<WorldMapView>
                                                       color:
                                                           AppColors.textPrimary,
                                                       fontWeight:
-                                                          FontWeight.w800,
-                                                      height: 1.15,
+                                                          FontWeight.w900,
+                                                      height: 1.18,
+                                                    ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                station.subtitleAr,
+                                                textAlign: TextAlign.center,
+                                                style: AppTextStyles.labelSmall
+                                                    .copyWith(
+                                                      fontSize: 9.5,
+                                                      color: AppColors
+                                                          .textSecondary,
                                                     ),
                                               ),
                                             ],
@@ -893,15 +1005,15 @@ class _WorldMapViewState extends State<WorldMapView>
   }
 }
 
-class _RegionBannerChip extends StatelessWidget {
+class _LevelHeaderChip extends StatelessWidget {
+  final String levelTag;
   final String title;
-  final String badge;
   final Color color;
   final Color bgColor;
 
-  const _RegionBannerChip({
+  const _LevelHeaderChip({
+    required this.levelTag,
     required this.title,
-    required this.badge,
     required this.color,
     required this.bgColor,
   });
@@ -909,30 +1021,30 @@ class _RegionBannerChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: ShapeDecoration(
-        color: bgColor.withValues(alpha: 0.94),
+        color: bgColor.withValues(alpha: 0.95),
         shape: YasserShapes.squircle(
           14,
-          side: BorderSide(color: color.withValues(alpha: 0.3)),
+          side: BorderSide(color: color.withValues(alpha: 0.28)),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            title,
-            style: AppTextStyles.labelSmall.copyWith(
-              color: color,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '• $badge',
+            '$levelTag • ',
             style: AppTextStyles.labelSmall.copyWith(
               color: AppColors.textSecondary,
               fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            title,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: color,
+              fontWeight: FontWeight.w900,
             ),
           ),
         ],
@@ -1046,7 +1158,7 @@ class _FreePracticeStrip extends StatelessWidget {
                             Text(
                               completed
                                   ? 'مكتمل ✓'
-                                  : '$doneSteps / ${adv.steps.length}',
+                                  : '$doneSteps من ${adv.steps.length}',
                               style: AppTextStyles.labelSmall.copyWith(
                                 fontSize: 10,
                                 color: region.deepColor,
