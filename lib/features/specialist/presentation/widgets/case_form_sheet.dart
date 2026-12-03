@@ -55,19 +55,22 @@ class CaseFormResult {
 Future<CaseFormResult?> showCaseFormSheet(
   BuildContext context, {
   SpecialistCase? existingCase,
+  Future<void> Function(CaseFormResult result)? onSubmit,
 }) {
   return showModalBottomSheet<CaseFormResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (sheetCtx) => _CaseFormSheet(existingCase: existingCase),
+    builder: (sheetCtx) =>
+        _CaseFormSheet(existingCase: existingCase, onSubmit: onSubmit),
   );
 }
 
 class _CaseFormSheet extends StatefulWidget {
   final SpecialistCase? existingCase;
+  final Future<void> Function(CaseFormResult result)? onSubmit;
 
-  const _CaseFormSheet({this.existingCase});
+  const _CaseFormSheet({this.existingCase, this.onSubmit});
 
   @override
   State<_CaseFormSheet> createState() => _CaseFormSheetState();
@@ -82,6 +85,9 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
   late int _ageYears;
   late CaseStatus _status;
   late final Set<String> _selectedPhonemes;
+  int _activeSection = 0;
+  bool _isSaving = false;
+  String? _saveError;
 
   @override
   void initState() {
@@ -109,20 +115,56 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    Navigator.of(context).pop(
-      CaseFormResult(
-        childName: _nameController.text.trim(),
-        ageYears: _ageYears,
-        guardianPhone: _phoneController.text.trim().isEmpty
-            ? null
-            : _phoneController.text.trim(),
-        targetPhonemes: _selectedPhonemes.toList(),
-        clinicalNotes: _notesController.text.trim(),
-        status: _status,
-      ),
+  Future<void> _submit() async {
+    if (_isSaving) return;
+    final name = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
+    if (name.length < 2 || name.length > 120 || phone.length > 40) {
+      if (_activeSection != 0) {
+        setState(() => _activeSection = 0);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _formKey.currentState?.validate();
+        });
+        return;
+      }
+      _formKey.currentState?.validate();
+      return;
+    }
+
+    final isValid = _formKey.currentState?.validate() ?? false;
+    if (!isValid) return;
+
+    final result = CaseFormResult(
+      childName: name,
+      ageYears: _ageYears,
+      guardianPhone: phone.isEmpty ? null : phone,
+      targetPhonemes: _selectedPhonemes.toList(),
+      clinicalNotes: _notesController.text.trim(),
+      status: _status,
     );
+
+    if (widget.onSubmit == null) {
+      Navigator.of(context).pop(result);
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+
+    try {
+      await widget.onSubmit!(result);
+      if (!mounted) return;
+      Navigator.of(context).pop(result);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _saveError =
+            'تعذّر حفظ بيانات الحالة. تحقّق من الاتصال والصلاحيات وحاول مجدداً.';
+      });
+    }
   }
 
   @override
@@ -167,137 +209,237 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    'سجّل بيانات الطفل والأصوات المستهدفة لمتابعة الجلسات والمحاولات محلياً.',
+                    'سجّل بيانات الطفل والأصوات المستهدفة لحفظ الملف ومتابعة الجلسات والمحاولات.',
                     style: AppTextStyles.bodySmall,
                   ),
-                  SizedBox(height: 16.h),
-
-                  YasserTextField(
-                    controller: _nameController,
-                    variant: YasserFieldVariant.specialistCase,
-                    label: 'اسم الطفل *',
-                    hint: 'مثال: عمر محمد علي',
-                    prefixIcon: const Icon(Icons.child_care_rounded),
-                    validator: (v) {
-                      if (v == null || v.trim().length < 2) {
-                        return 'يرجى إدخال اسم الطفل (حرفين على الأقل)';
-                      }
-                      return null;
-                    },
-                  ),
                   SizedBox(height: 14.h),
 
-                  // Age selector strip
-                  Text('العمر (بالسنوات)', style: AppTextStyles.labelLarge),
-                  SizedBox(height: 6.h),
-                  Wrap(
-                    spacing: 8.w,
-                    runSpacing: 8.h,
+                  // Multi-section switcher (preserves state cleanly via IndexedStack)
+                  Row(
                     children: [
-                      for (int age = 3; age <= 12; age++)
-                        ChoiceChip(
-                          label: Text('$age سنوات'),
-                          selected: _ageYears == age,
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('1. بيانات الطفل')),
+                          selected: _activeSection == 0,
                           selectedColor: AppColors.primarySoft,
-                          labelStyle: AppTextStyles.labelMedium.copyWith(
-                            color: _ageYears == age
-                                ? AppColors.primaryDeep
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                          onSelected: (_) => setState(() => _ageYears = age),
+                          onSelected: (_) => setState(() => _activeSection = 0),
                         ),
+                      ),
+                      SizedBox(width: 8.w),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(
+                            child: Text('2. الأصوات والملاحظات'),
+                          ),
+                          selected: _activeSection == 1,
+                          selectedColor: AppColors.primarySoft,
+                          onSelected: (_) => setState(() => _activeSection = 1),
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 14.h),
 
-                  YasserTextField(
-                    controller: _phoneController,
-                    variant: YasserFieldVariant.phone,
-                    label: 'رقم تواصل ولي الأمر (اختياري)',
-                    hint: '01012345678',
-                  ),
-                  SizedBox(height: 14.h),
-
-                  // Target Phonemes Multi-select
-                  Text(
-                    'الأصوات المستهدفة للتدريب',
-                    style: AppTextStyles.labelLarge,
-                  ),
-                  SizedBox(height: 6.h),
-                  Wrap(
-                    spacing: 7.w,
-                    runSpacing: 7.h,
-                    children: [
-                      for (final ph in kSupportedTargetPhonemes)
-                        FilterChip(
-                          label: Text(ph),
-                          selected: _selectedPhonemes.contains(ph),
-                          selectedColor: AppColors.secondarySoft,
-                          checkmarkColor: AppColors.secondaryDark,
-                          labelStyle: AppTextStyles.titleSmall.copyWith(
-                            color: _selectedPhonemes.contains(ph)
-                                ? AppColors.secondaryDark
-                                : AppColors.textPrimary,
-                            fontWeight: FontWeight.w900,
+                  if (_saveError != null) ...[
+                    Container(
+                      padding: EdgeInsets.all(12.w),
+                      decoration: ShapeDecoration(
+                        color: AppColors.errorSoft,
+                        shape: YasserShapes.squircle(
+                          12,
+                          side: BorderSide(
+                            color: AppColors.error.withValues(alpha: 0.4),
                           ),
-                          onSelected: (val) {
-                            setState(() {
-                              if (val) {
-                                _selectedPhonemes.add(ph);
-                              } else {
-                                _selectedPhonemes.remove(ph);
-                              }
-                            });
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: AppColors.error,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: Text(
+                              _saveError!,
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: 14.h),
+                  ],
+
+                  if (_activeSection == 0)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        YasserTextField(
+                          controller: _nameController,
+                          variant: YasserFieldVariant.specialistCase,
+                          label: 'اسم الطفل *',
+                          hint: 'مثال: عمر محمد علي',
+                          prefixIcon: const Icon(Icons.child_care_rounded),
+                          validator: (v) {
+                            if (v == null || v.trim().length < 2) {
+                              return 'يرجى إدخال اسم الطفل (حرفين على الأقل)';
+                            }
+                            if (v.trim().length > 120) {
+                              return 'اسم الطفل طويل جداً';
+                            }
+                            return null;
                           },
                         ),
-                    ],
-                  ),
-                  SizedBox(height: 14.h),
-
-                  // Case Status
-                  Text('حالة المتابعة', style: AppTextStyles.labelLarge),
-                  SizedBox(height: 6.h),
-                  Wrap(
-                    spacing: 8.w,
-                    children: [
-                      for (final st in CaseStatus.values)
-                        ChoiceChip(
-                          label: Text(st.arabicLabel),
-                          selected: _status == st,
-                          selectedColor: AppColors.primarySoft,
-                          onSelected: (_) => setState(() => _status = st),
+                        SizedBox(height: 14.h),
+                        Text(
+                          'العمر (بالسنوات)',
+                          style: AppTextStyles.labelLarge,
                         ),
-                    ],
-                  ),
-                  SizedBox(height: 14.h),
-
-                  if (!isEdit) ...[
-                    YasserTextField(
-                      controller: _notesController,
-                      variant: YasserFieldVariant.multilineNotes,
-                      label: 'ملاحظات أولية للأخصائي (اختياري)',
-                      hint:
-                          'ملاحظات حول مخارج الحروف المستهدفة أو خطة التدريب...',
+                        SizedBox(height: 6.h),
+                        Wrap(
+                          spacing: 8.w,
+                          runSpacing: 8.h,
+                          children: [
+                            for (int age = 3; age <= 12; age++)
+                              ChoiceChip(
+                                label: Text('$age سنوات'),
+                                selected: _ageYears == age,
+                                selectedColor: AppColors.primarySoft,
+                                labelStyle: AppTextStyles.labelMedium.copyWith(
+                                  color: _ageYears == age
+                                      ? AppColors.primaryDeep
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                onSelected: (_) =>
+                                    setState(() => _ageYears = age),
+                              ),
+                          ],
+                        ),
+                        SizedBox(height: 14.h),
+                        YasserTextField(
+                          controller: _phoneController,
+                          variant: YasserFieldVariant.phone,
+                          label: 'رقم تواصل ولي الأمر (اختياري)',
+                          hint: '01012345678',
+                          validator: (v) {
+                            final trimmed = v?.trim() ?? '';
+                            if (trimmed.isEmpty) return null;
+                            if (trimmed.length > 40) {
+                              return 'رقم التواصل طويل جداً';
+                            }
+                            return null;
+                          },
+                        ),
+                        SizedBox(height: 14.h),
+                        Text('حالة المتابعة', style: AppTextStyles.labelLarge),
+                        SizedBox(height: 6.h),
+                        Wrap(
+                          spacing: 8.w,
+                          children: [
+                            for (final st in CaseStatus.values)
+                              ChoiceChip(
+                                label: Text(st.arabicLabel),
+                                selected: _status == st,
+                                selectedColor: AppColors.primarySoft,
+                                onSelected: (_) => setState(() => _status = st),
+                              ),
+                          ],
+                        ),
+                      ],
+                    )
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'الأصوات المستهدفة للتدريب',
+                          style: AppTextStyles.labelLarge,
+                        ),
+                        SizedBox(height: 6.h),
+                        Wrap(
+                          spacing: 7.w,
+                          runSpacing: 7.h,
+                          children: [
+                            for (final ph in kSupportedTargetPhonemes)
+                              FilterChip(
+                                label: Text(ph),
+                                selected: _selectedPhonemes.contains(ph),
+                                selectedColor: AppColors.secondarySoft,
+                                checkmarkColor: AppColors.secondaryDark,
+                                labelStyle: AppTextStyles.titleSmall.copyWith(
+                                  color: _selectedPhonemes.contains(ph)
+                                      ? AppColors.secondaryDark
+                                      : AppColors.textPrimary,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                                onSelected: (val) {
+                                  setState(() {
+                                    if (val) {
+                                      _selectedPhonemes.add(ph);
+                                    } else {
+                                      _selectedPhonemes.remove(ph);
+                                    }
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        SizedBox(height: 14.h),
+                        YasserTextField(
+                          controller: _notesController,
+                          variant: YasserFieldVariant.multilineNotes,
+                          label: isEdit
+                              ? 'ملاحظات ملف الحالة (اختياري)'
+                              : 'ملاحظات أولية للأخصائي (اختياري)',
+                          hint:
+                              'ملاحظات حول مخارج الحروف المستهدفة أو خطة التدريب...',
+                        ),
+                      ],
                     ),
-                    SizedBox(height: 18.h),
-                  ],
+                  SizedBox(height: 18.h),
 
                   Row(
                     children: [
                       Expanded(
                         child: SecondaryButton(
-                          label: 'إلغاء',
-                          onPressed: () => Navigator.of(context).pop(),
+                          label: _activeSection == 1 ? 'السابق' : 'إلغاء',
+                          onPressed: _isSaving
+                              ? null
+                              : () {
+                                  if (_activeSection == 1) {
+                                    setState(() => _activeSection = 0);
+                                  } else {
+                                    Navigator.of(context).pop();
+                                  }
+                                },
                         ),
                       ),
                       SizedBox(width: 12.w),
                       Expanded(
                         flex: 2,
                         child: PrimaryButton(
-                          label: isEdit ? 'حفظ التعديلات' : 'إنشاء ملف الحالة',
-                          icon: const Icon(Icons.check_rounded),
-                          onPressed: _submit,
+                          label: _isSaving
+                              ? 'جارٍ الحفظ...'
+                              : isEdit
+                              ? 'حفظ التعديلات'
+                              : 'إنشاء ملف الحالة',
+                          icon: _isSaving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.check_rounded),
+                          onPressed: _isSaving ? null : _submit,
                         ),
                       ),
                     ],

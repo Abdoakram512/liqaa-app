@@ -20,8 +20,224 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt;
       allow list, delete: if false;
     }
-    // Clinical data and recordings have no cloud adapter in Foundation.
-    // Denied even to specialists until a reviewed ownership/consent model exists.
+
+    function isApprovedSpecialist(specialistUid) {
+      return request.auth != null
+        && request.auth.uid == specialistUid
+        && request.auth.token.role == 'specialist';
+    }
+
+    function validCase(specialistUid, caseId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'id',
+          'specialist_uid',
+          'child_name',
+          'age_years',
+          'guardian_phone',
+          'target_phonemes',
+          'clinical_notes',
+          'status',
+          'created_at',
+          'updated_at'
+        ])
+        && d.keys().hasAll([
+          'id',
+          'specialist_uid',
+          'child_name',
+          'age_years',
+          'guardian_phone',
+          'target_phonemes',
+          'clinical_notes',
+          'status',
+          'created_at',
+          'updated_at'
+        ])
+        && d.id is string && d.id == caseId && d.id.size() > 0 && d.id.size() <= 128
+        && d.specialist_uid is string && d.specialist_uid == specialistUid
+        && d.child_name is string && d.child_name.trim().size() > 0 && d.child_name.size() <= 120
+        && d.age_years is int && d.age_years >= 1 && d.age_years <= 25
+        && (d.guardian_phone == null || (d.guardian_phone is string && d.guardian_phone.size() <= 40))
+        && d.target_phonemes is list && d.target_phonemes.size() <= 30
+        && (d.clinical_notes == null || (d.clinical_notes is string && d.clinical_notes.size() <= 4000))
+        && d.status in ['active', 'followUp', 'completed', 'archived']
+        && d.created_at is timestamp
+        && d.updated_at is timestamp;
+    }
+
+    function validCaseNote(specialistUid, caseId, noteId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'case_id', 'specialist_uid', 'content', 'created_at'])
+        && d.keys().hasAll(['id', 'case_id', 'specialist_uid', 'content', 'created_at'])
+        && d.id is string && d.id == noteId && d.id.size() > 0 && d.id.size() <= 128
+        && d.case_id is string && d.case_id == caseId
+        && d.specialist_uid is string && d.specialist_uid == specialistUid
+        && d.content is string && d.content.trim().size() > 0 && d.content.size() <= 4000
+        && d.created_at is timestamp;
+    }
+
+    function validSession(specialistUid, caseId, sessionId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'id',
+          'case_id',
+          'specialist_uid',
+          'title',
+          'target_phonemes',
+          'notes',
+          'started_at',
+          'completed_at'
+        ])
+        && d.keys().hasAll([
+          'id',
+          'case_id',
+          'specialist_uid',
+          'title',
+          'target_phonemes',
+          'notes',
+          'started_at',
+          'completed_at'
+        ])
+        && d.id is string && d.id == sessionId && d.id.size() > 0 && d.id.size() <= 128
+        && d.case_id is string && d.case_id == caseId
+        && d.specialist_uid is string && d.specialist_uid == specialistUid
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.target_phonemes is list && d.target_phonemes.size() <= 30
+        && d.notes is string && d.notes.size() <= 4000
+        && d.started_at is timestamp
+        && (d.completed_at == null || d.completed_at is timestamp);
+    }
+
+    function validAttempt(specialistUid, caseId, attemptId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'id',
+          'case_id',
+          'session_id',
+          'specialist_uid',
+          'word_id',
+          'word_arabic',
+          'target_phoneme',
+          'recognized_transcript',
+          'score_indicator',
+          'stars',
+          'error_type',
+          'passed',
+          'timestamp'
+        ])
+        && d.keys().hasAll([
+          'id',
+          'case_id',
+          'session_id',
+          'specialist_uid',
+          'word_id',
+          'word_arabic',
+          'target_phoneme',
+          'recognized_transcript',
+          'score_indicator',
+          'stars',
+          'error_type',
+          'passed',
+          'timestamp'
+        ])
+        && d.id is string && d.id == attemptId && d.id.size() > 0 && d.id.size() <= 128
+        && d.case_id is string && d.case_id == caseId
+        && d.session_id is string && d.session_id.size() <= 128
+        && d.specialist_uid is string && d.specialist_uid == specialistUid
+        && d.word_id is string && d.word_id.size() <= 128
+        && d.word_arabic is string && d.word_arabic.size() <= 128
+        && d.target_phoneme is string && d.target_phoneme.size() <= 32
+        && d.recognized_transcript is string && d.recognized_transcript.size() <= 500
+        && (d.score_indicator == null || d.score_indicator is number)
+        && d.stars is int && d.stars >= 0 && d.stars <= 5
+        && d.error_type is string && d.error_type.size() <= 64
+        && d.passed is bool
+        && d.timestamp is timestamp;
+    }
+
+    function validAssignment(specialistUid, caseId, assignmentId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'id',
+          'case_id',
+          'specialist_uid',
+          'child_profile_id',
+          'title',
+          'target_phonemes',
+          'difficulty_level',
+          'assigned_region_id',
+          'assigned_game_types',
+          'is_active',
+          'created_at'
+        ])
+        && d.keys().hasAll([
+          'id',
+          'case_id',
+          'specialist_uid',
+          'child_profile_id',
+          'title',
+          'target_phonemes',
+          'difficulty_level',
+          'assigned_region_id',
+          'assigned_game_types',
+          'is_active',
+          'created_at'
+        ])
+        && d.id is string && d.id == assignmentId && d.id.size() > 0 && d.id.size() <= 128
+        && d.case_id is string && d.case_id == caseId
+        && d.specialist_uid is string && d.specialist_uid == specialistUid
+        && d.child_profile_id is string && d.child_profile_id.size() <= 128
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.target_phonemes is list && d.target_phonemes.size() <= 30
+        && d.difficulty_level is int && d.difficulty_level >= 1 && d.difficulty_level <= 10
+        && d.assigned_region_id is string && d.assigned_region_id.size() <= 128
+        && d.assigned_game_types is list && d.assigned_game_types.size() <= 20
+        && d.is_active is bool
+        && d.created_at is timestamp;
+    }
+
+    match /specialists/{specialistUid}/cases/{caseId} {
+      allow get, list: if isApprovedSpecialist(specialistUid);
+      allow create: if isApprovedSpecialist(specialistUid)
+        && validCase(specialistUid, caseId)
+        && request.resource.data.created_at == request.time
+        && request.resource.data.updated_at == request.time;
+      allow update: if isApprovedSpecialist(specialistUid)
+        && validCase(specialistUid, caseId)
+        && request.resource.data.created_at == resource.data.created_at
+        && request.resource.data.updated_at == request.time;
+      allow delete: if isApprovedSpecialist(specialistUid);
+
+      match /notes/{noteId} {
+        allow get, list: if isApprovedSpecialist(specialistUid);
+        allow create: if isApprovedSpecialist(specialistUid)
+          && validCaseNote(specialistUid, caseId, noteId);
+        allow delete: if isApprovedSpecialist(specialistUid);
+      }
+
+      match /sessions/{sessionId} {
+        allow get, list: if isApprovedSpecialist(specialistUid);
+        allow create, update: if isApprovedSpecialist(specialistUid)
+          && validSession(specialistUid, caseId, sessionId);
+        allow delete: if isApprovedSpecialist(specialistUid);
+      }
+
+      match /attempts/{attemptId} {
+        allow get, list: if isApprovedSpecialist(specialistUid);
+        allow create: if isApprovedSpecialist(specialistUid)
+          && validAttempt(specialistUid, caseId, attemptId);
+        allow delete: if isApprovedSpecialist(specialistUid);
+      }
+
+      match /assignments/{assignmentId} {
+        allow get, list: if isApprovedSpecialist(specialistUid);
+        allow create, update: if isApprovedSpecialist(specialistUid)
+          && validAssignment(specialistUid, caseId, assignmentId);
+        allow delete: if isApprovedSpecialist(specialistUid);
+      }
+    }
+
+    // All unapproved clinical paths, legacy paths, and unknown collections remain denied.
     match /{document=**} {
       allow read, write: if false;
     }

@@ -60,21 +60,47 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
   }
 
   Future<void> _handleCreateCase() async {
-    final result = await showCaseFormSheet(context);
-    if (result == null || !mounted) return;
-    final created = await context.read<SpecialistCubit>().createCase(
-      childName: result.childName,
-      ageYears: result.ageYears,
-      guardianPhone: result.guardianPhone,
-      targetPhonemes: result.targetPhonemes,
-      clinicalNotes: result.clinicalNotes,
-      status: result.status,
+    SpecialistCase? created;
+    final result = await showCaseFormSheet(
+      context,
+      onSubmit: (form) async {
+        created = await context.read<SpecialistCubit>().createCase(
+          childName: form.childName,
+          ageYears: form.ageYears,
+          guardianPhone: form.guardianPhone,
+          targetPhonemes: form.targetPhonemes,
+          clinicalNotes: form.clinicalNotes,
+          status: form.status,
+        );
+      },
     );
-    if (mounted) {
+    if (result != null && created != null && mounted) {
       showYasserSnackBar(
         context,
-        message: 'تم إنشاء ملف الحالة "${created.childName}" بنجاح',
+        message: 'تم إنشاء ملف الحالة "${created!.childName}" بنجاح',
       );
+    }
+  }
+
+  Future<void> _handleEditCase(SpecialistCase item) async {
+    final result = await showCaseFormSheet(
+      context,
+      existingCase: item,
+      onSubmit: (form) async {
+        await context.read<SpecialistCubit>().updateCase(
+          item.copyWith(
+            childName: form.childName,
+            ageYears: form.ageYears,
+            guardianPhone: form.guardianPhone,
+            targetPhonemes: form.targetPhonemes,
+            clinicalNotes: form.clinicalNotes,
+            status: form.status,
+          ),
+        );
+      },
+    );
+    if (result != null && mounted) {
+      showYasserSnackBar(context, message: 'تم تحديث بيانات الحالة بنجاح');
     }
   }
 
@@ -104,7 +130,9 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
                       delegate: SliverChildListDelegate([
                         _buildTopBar(context),
                         SizedBox(height: 16.h),
-                        _buildClinicalNoticeBanner(),
+                        _buildClinicalNoticeBanner(
+                          context.read<SpecialistCubit>(),
+                        ),
                         SizedBox(height: 16.h),
                         _buildKpiRow(state),
                         SizedBox(height: 18.h),
@@ -161,6 +189,20 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
                             padding: EdgeInsets.symmetric(vertical: 40),
                             child: Center(child: CircularProgressIndicator()),
                           )
+                        else if (state.errorMessage != null &&
+                            state.allCases.isEmpty)
+                          YasserEmptyState(
+                            icon: Icons.cloud_off_rounded,
+                            title: 'تعذّر تحميل ملفات الحالات',
+                            subtitle: state.errorMessage!,
+                            action: PrimaryButton(
+                              label: 'إعادة المحاولة',
+                              icon: const Icon(Icons.refresh_rounded),
+                              onPressed: () => context
+                                  .read<SpecialistCubit>()
+                                  .loadWorkspace(),
+                            ),
+                          )
                         else if (state.allCases.isEmpty)
                           YasserEmptyState(
                             icon: Icons.folder_shared_rounded,
@@ -189,7 +231,11 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
                               },
                             ),
                           )
-                        else
+                        else ...[
+                          if (state.errorMessage != null) ...[
+                            _buildErrorBanner(context, state.errorMessage!),
+                            SizedBox(height: 12.h),
+                          ],
                           ...state.filteredCases.map(
                             (item) => Padding(
                               padding: EdgeInsets.only(bottom: 12.h),
@@ -199,9 +245,11 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
                                 onTap: () => context.push(
                                   AppRoutes.specialistCasePath(item.id),
                                 ),
+                                onEdit: () => _handleEditCase(item),
                               ),
                             ),
                           ),
+                        ],
                       ]),
                     ),
                   ),
@@ -264,6 +312,12 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
           ),
         ),
         YasserIconButton(
+          icon: Icons.refresh_rounded,
+          tooltip: 'تحديث الحالات',
+          onPressed: () => context.read<SpecialistCubit>().loadWorkspace(),
+        ),
+        SizedBox(width: 8.w),
+        YasserIconButton(
           icon: Icons.tune_rounded,
           tooltip: 'الإعدادات وتسجيل الخروج',
           onPressed: () {
@@ -279,7 +333,47 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
     );
   }
 
-  Widget _buildClinicalNoticeBanner() {
+  Widget _buildErrorBanner(BuildContext context, String message) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: AppColors.errorSoft,
+        shape: YasserShapes.squircle(
+          14,
+          side: BorderSide(color: AppColors.error.withValues(alpha: 0.4)),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: AppColors.error),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: Text(
+                message,
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.read<SpecialistCubit>().loadWorkspace(),
+              child: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildClinicalNoticeBanner(SpecialistCubit cubit) {
+    final isCloud = cubit.isCloudSynced;
+    final legacyLocalCount = cubit.legacyLocalCasesCount;
+    final storageText = isCloud
+        ? 'تُحفظ ملفات الحالات في السحابة بشكل آمن ومرتبط بحساب الأخصائي. المؤشرات الصوتية الآلية هي أدوات تدريب مساعدة ولا تُعد تشخيصاً طبياً.'
+        : 'تُحفظ ملفات الحالات محلياً على هذا الجهاز. المؤشرات الصوتية الآلية هي أدوات تدريب مساعدة ولا تُعد تشخيصاً طبياً.';
+
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: AppColors.surface,
@@ -290,23 +384,40 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.verified_user_outlined,
-              size: 20,
-              color: AppColors.teal,
+            Row(
+              children: [
+                Icon(
+                  isCloud
+                      ? Icons.cloud_done_outlined
+                      : Icons.verified_user_outlined,
+                  size: 20,
+                  color: AppColors.teal,
+                ),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: Text(
+                    storageText,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            SizedBox(width: 10.w),
-            Expanded(
-              child: Text(
-                'تُحفظ ملفات الحالات والجلسات محلياً على هذا الجهاز. المؤشرات الصوتية الآلية هي أدوات تدريب مساعدة ولا تُعد تشخيصاً طبياً.',
+            if (isCloud && legacyLocalCount > 0) ...[
+              SizedBox(height: 6.h),
+              Text(
+                'ملاحظة: يوجد $legacyLocalCount ملف/ملفات محفوظة محلياً سابقاً على هذا الجهاز وقد تم الإبقاء عليها دون تعديل.',
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.4,
+                  color: AppColors.primaryDeep,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -427,11 +538,13 @@ class _CaseSummaryCard extends StatelessWidget {
   final SpecialistCase item;
   final CaseProgressSummary summary;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
 
   const _CaseSummaryCard({
     required this.item,
     required this.summary,
     required this.onTap,
+    required this.onEdit,
   });
 
   @override
@@ -506,6 +619,13 @@ class _CaseSummaryCard extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+              SizedBox(width: 4.w),
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                tooltip: 'تعديل الحالة',
+                color: AppColors.textSecondary,
+                onPressed: onEdit,
               ),
             ],
           ),

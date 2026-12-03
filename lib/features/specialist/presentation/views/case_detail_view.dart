@@ -37,8 +37,8 @@ class _CaseDetailViewState extends State<CaseDetailView> {
   void initState() {
     super.initState();
     final cubit = context.read<SpecialistCubit>();
-    if (cubit.state.allCases.isEmpty) {
-      cubit.loadWorkspace();
+    if (cubit.state.caseById(widget.caseId) == null) {
+      cubit.loadCaseById(widget.caseId);
     }
   }
 
@@ -71,29 +71,37 @@ class _CaseDetailViewState extends State<CaseDetailView> {
   }
 
   Future<void> _handleEditCase(SpecialistCase item) async {
-    final result = await showCaseFormSheet(context, existingCase: item);
-    if (result == null || !mounted) return;
-    await context.read<SpecialistCubit>().updateCase(
-      item.copyWith(
-        childName: result.childName,
-        ageYears: result.ageYears,
-        guardianPhone: result.guardianPhone,
-        targetPhonemes: result.targetPhonemes,
-        status: result.status,
-      ),
+    final result = await showCaseFormSheet(
+      context,
+      existingCase: item,
+      onSubmit: (form) async {
+        await context.read<SpecialistCubit>().updateCase(
+          item.copyWith(
+            childName: form.childName,
+            ageYears: form.ageYears,
+            guardianPhone: form.guardianPhone,
+            targetPhonemes: form.targetPhonemes,
+            clinicalNotes: form.clinicalNotes,
+            status: form.status,
+          ),
+        );
+      },
     );
-    if (mounted) {
+    if (result != null && mounted) {
       showYasserSnackBar(context, message: 'تم تحديث بيانات الحالة بنجاح');
     }
   }
 
   Future<void> _handleDeleteCase(SpecialistCase item) async {
+    final isCloud = context.read<SpecialistCubit>().isCloudSynced;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('حذف ملف الحالة؟'),
         content: Text(
-          'سيتم حذف ملف "${item.childName}" وجميع الجلسات والمحاولات المرتبطة به نهائياً من هذا الجهاز.',
+          isCloud
+              ? 'سيتم حذف ملف "${item.childName}" وجميع الجلسات والمحاولات المرتبطة به نهائياً من السحابة.'
+              : 'سيتم حذف ملف "${item.childName}" وجميع الجلسات والمحاولات المرتبطة به نهائياً من هذا الجهاز.',
         ),
         actions: [
           TextButton(
@@ -157,13 +165,32 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                   child: Padding(
                     padding: EdgeInsets.all(24.w),
                     child: YasserEmptyState(
-                      icon: Icons.person_off_rounded,
-                      title: 'ملف الحالة غير موجود',
-                      subtitle: 'ربما تم حذف هذا الملف أو لم يعد متوفراً.',
-                      action: PrimaryButton(
-                        label: 'العودة للوحة الأخصائي',
-                        onPressed: () =>
-                            context.go(AppRoutes.specialistDashboard),
+                      icon: state.errorMessage != null
+                          ? Icons.cloud_off_rounded
+                          : Icons.person_off_rounded,
+                      title: state.errorMessage != null
+                          ? 'تعذّر تحميل ملف الحالة'
+                          : 'ملف الحالة غير موجود',
+                      subtitle:
+                          state.errorMessage ??
+                          'ربما تم حذف هذا الملف أو لم يعد متوفراً.',
+                      action: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PrimaryButton(
+                            label: 'إعادة المحاولة',
+                            icon: const Icon(Icons.refresh_rounded),
+                            onPressed: () => context
+                                .read<SpecialistCubit>()
+                                .loadCaseById(widget.caseId),
+                          ),
+                          SizedBox(height: 10.h),
+                          YasserOutlineButton(
+                            label: 'العودة للوحة الأخصائي',
+                            onPressed: () =>
+                                context.go(AppRoutes.specialistDashboard),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -423,16 +450,47 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                       'العمر: ${item.ageYears} سنوات • الحالة: ${item.status.arabicLabel}',
                       style: AppTextStyles.bodySmall,
                     ),
-                    if (item.guardianPhone != null)
-                      Text(
-                        'تواصل ولي الأمر: ${item.guardianPhone}',
-                        style: AppTextStyles.labelSmall,
+                    Text(
+                      'تواصل ولي الأمر: ${item.guardianPhone?.isNotEmpty == true ? item.guardianPhone : "غير مسجل"}',
+                      style: AppTextStyles.labelSmall,
+                    ),
+                    Text(
+                      'تاريخ التسجيل: ${_formatDate(item.createdAt)} • آخر تحديث: ${_formatDate(item.updatedAt)}',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textSecondary,
                       ),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
+          if (item.clinicalNotes.trim().isNotEmpty) ...[
+            SizedBox(height: 12.h),
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: AppColors.surfaceVariant,
+                shape: YasserShapes.squircle(12),
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(10.w),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ملخص ملاحظات الملف',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 4.h),
+                    Text(item.clinicalNotes, style: AppTextStyles.bodySmall),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (item.targetPhonemes.isNotEmpty) ...[
             SizedBox(height: 14.h),
             Wrap(

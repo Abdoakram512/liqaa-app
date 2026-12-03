@@ -22,6 +22,7 @@ import '../../core/networking/dio_factory.dart';
 import '../../core/storage/secure_storage_service.dart';
 import '../../core/storage/shared_prefs_service.dart';
 import '../../features/ai_lab/cubits/ai_lab_cubit.dart';
+import '../../features/authentication/data/models/user_model.dart';
 import '../../features/authentication/data/repos/auth_repo.dart';
 import '../../features/authentication/presentation/cubits/auth_cubit.dart';
 import '../../features/home/data/child_progress_service.dart';
@@ -29,6 +30,7 @@ import '../../features/onboarding/data/repos/onboarding_repo.dart';
 import '../../features/onboarding/data/src/onboarding_local_data_source.dart';
 import '../../features/onboarding/presentation/cubits/onboarding_cubit.dart';
 import '../../features/pronunciation_game/cubits/pronunciation_game_cubit.dart';
+import '../../features/specialist/data/repos/firestore_specialist_repository.dart';
 import '../../features/specialist/data/repos/specialist_repository.dart';
 import '../../features/specialist/presentation/cubits/specialist_cubit.dart';
 import '../../features/splash/presentation/cubits/splash_cubit.dart';
@@ -95,12 +97,16 @@ Future<void> setupServiceLocator() async {
         ChildWorldRepository(sl(), accountId: session.user?.id ?? 'signed-out'),
   );
   sl.registerLazySingleton<ChildWorldCubit>(() => ChildWorldCubit(sl()));
-  sl.registerLazySingleton<SpecialistRepository>(
-    () => SpecialistLocalRepository(
-      sl(),
-      accountId: session.user?.id ?? 'signed-out',
-    ),
-  );
+  sl.registerLazySingleton<SpecialistRepository>(() {
+    final user = session.user;
+    if (ready && user != null && user.role == UserRole.specialist) {
+      return FirestoreSpecialistRepository(
+        firestore: FirebaseFirestore.instance,
+        specialistUid: user.id,
+      );
+    }
+    return SpecialistLocalRepository(sl(), accountId: user?.id ?? 'signed-out');
+  });
 
   // AI & Speech Subsystem
   sl.registerLazySingleton<AudioRecorderService>(() => AudioRecorderService());
@@ -137,7 +143,14 @@ Future<void> setupServiceLocator() async {
   sl.registerFactory<SplashCubit>(() => SplashCubit(sl(), sl()));
   sl.registerFactory<OnboardingCubit>(() => OnboardingCubit(sl()));
   sl.registerFactory<AuthCubit>(() => AuthCubit(sl()));
-  sl.registerLazySingleton<SpecialistCubit>(() => SpecialistCubit(sl()));
+  sl.registerLazySingleton<SpecialistCubit>(() {
+    final user = session.user;
+    final legacyCount = SpecialistLocalRepository(
+      sl(),
+      accountId: user?.id ?? 'signed-out',
+    ).countSavedCasesSync();
+    return SpecialistCubit(sl(), legacyLocalCasesCount: legacyCount);
+  });
   sl.registerLazySingleton<AiLabCubit>(() => AiLabCubit(sl()));
   sl.registerFactory<PronunciationGameCubit>(
     () => PronunciationGameCubit(

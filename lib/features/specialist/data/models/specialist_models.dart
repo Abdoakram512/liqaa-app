@@ -1,4 +1,23 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
+
+DateTime _parseDateTime(dynamic value, {DateTime? fallback}) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) return parsed;
+  }
+  return fallback ?? DateTime.now();
+}
+
+DateTime? _parseOptionalDateTime(dynamic value) {
+  if (value == null) return null;
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
+}
 
 enum CaseStatus {
   active,
@@ -16,6 +35,7 @@ enum CaseStatus {
 
 class SpecialistCase extends Equatable {
   final String id;
+  final String? specialistUid;
   final String childName;
   final int ageYears;
   final String? guardianPhone;
@@ -27,6 +47,7 @@ class SpecialistCase extends Equatable {
 
   const SpecialistCase({
     required this.id,
+    this.specialistUid,
     required this.childName,
     required this.ageYears,
     this.guardianPhone,
@@ -38,6 +59,7 @@ class SpecialistCase extends Equatable {
   });
 
   SpecialistCase copyWith({
+    String? specialistUid,
     String? childName,
     int? ageYears,
     String? guardianPhone,
@@ -48,6 +70,7 @@ class SpecialistCase extends Equatable {
   }) {
     return SpecialistCase(
       id: id,
+      specialistUid: specialistUid ?? this.specialistUid,
       childName: childName ?? this.childName,
       ageYears: ageYears ?? this.ageYears,
       guardianPhone: guardianPhone ?? this.guardianPhone,
@@ -61,6 +84,7 @@ class SpecialistCase extends Equatable {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    if (specialistUid != null) 'specialist_uid': specialistUid,
     'child_name': childName,
     'age_years': ageYears,
     'guardian_phone': guardianPhone,
@@ -71,22 +95,50 @@ class SpecialistCase extends Equatable {
     'updated_at': updatedAt.toIso8601String(),
   };
 
-  factory SpecialistCase.fromJson(Map<String, dynamic> json) {
+  Map<String, dynamic> toFirestoreCreate(String ownerUid) => {
+    'id': id,
+    'specialist_uid': ownerUid,
+    'child_name': childName,
+    'age_years': ageYears,
+    'guardian_phone': guardianPhone,
+    'target_phonemes': targetPhonemes,
+    'clinical_notes': clinicalNotes,
+    'status': status.name,
+    'created_at': FieldValue.serverTimestamp(),
+    'updated_at': FieldValue.serverTimestamp(),
+  };
+
+  Map<String, dynamic> toFirestoreUpdate(String ownerUid) => {
+    'id': id,
+    'specialist_uid': ownerUid,
+    'child_name': childName,
+    'age_years': ageYears,
+    'guardian_phone': guardianPhone,
+    'target_phonemes': targetPhonemes,
+    'clinical_notes': clinicalNotes,
+    'status': status.name,
+    'updated_at': FieldValue.serverTimestamp(),
+  };
+
+  factory SpecialistCase.fromJson(
+    Map<String, dynamic> json, {
+    String? documentId,
+  }) {
     final statusName = json['status'] as String? ?? CaseStatus.active.name;
     final parsedStatus = CaseStatus.values.firstWhere(
       (s) => s.name == statusName,
       orElse: () => CaseStatus.active,
     );
-    final created =
-        DateTime.tryParse(json['created_at'] as String? ?? '') ??
-        DateTime.now();
-    final updated =
-        DateTime.tryParse(json['updated_at'] as String? ?? '') ?? created;
+    final created = _parseDateTime(json['created_at']);
+    final updated = _parseDateTime(json['updated_at'], fallback: created);
 
     return SpecialistCase(
-      id: json['id'] as String? ?? '',
+      id: (json['id'] as String?)?.isNotEmpty == true
+          ? json['id'] as String
+          : (documentId ?? ''),
+      specialistUid: json['specialist_uid'] as String?,
       childName: json['child_name'] as String? ?? '',
-      ageYears: json['age_years'] as int? ?? 5,
+      ageYears: (json['age_years'] as num?)?.toInt() ?? 5,
       guardianPhone: json['guardian_phone'] as String?,
       targetPhonemes: List<String>.from(
         (json['target_phonemes'] as List<dynamic>?) ?? const <String>[],
@@ -101,6 +153,7 @@ class SpecialistCase extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    specialistUid,
     childName,
     ageYears,
     guardianPhone,
@@ -137,9 +190,7 @@ class SpecialistNoteEntry extends Equatable {
       id: json['id'] as String? ?? '',
       caseId: json['case_id'] as String? ?? '',
       content: json['content'] as String? ?? '',
-      createdAt:
-          DateTime.tryParse(json['created_at'] as String? ?? '') ??
-          DateTime.now(),
+      createdAt: _parseDateTime(json['created_at']),
     );
   }
 
@@ -197,12 +248,8 @@ class TrainingSessionRecord extends Equatable {
         (json['target_phonemes'] as List<dynamic>?) ?? const <String>[],
       ),
       notes: json['notes'] as String? ?? '',
-      startedAt:
-          DateTime.tryParse(json['started_at'] as String? ?? '') ??
-          DateTime.now(),
-      completedAt: json['completed_at'] != null
-          ? DateTime.tryParse(json['completed_at'] as String)
-          : null,
+      startedAt: _parseDateTime(json['started_at']),
+      completedAt: _parseOptionalDateTime(json['completed_at']),
     );
   }
 
@@ -292,9 +339,7 @@ class PronunciationAttemptRecord extends Equatable {
       stars: json['stars'] as int? ?? 0,
       errorType: json['error_type'] as String? ?? 'unrecognized',
       passed: json['passed'] as bool? ?? false,
-      timestamp:
-          DateTime.tryParse(json['timestamp'] as String? ?? '') ??
-          DateTime.now(),
+      timestamp: _parseDateTime(json['timestamp']),
     );
   }
 
@@ -423,16 +468,14 @@ class SpecialistActivityAssignment extends Equatable {
       targetPhonemes: List<String>.from(
         (json['target_phonemes'] as List<dynamic>?) ?? const <String>[],
       ),
-      difficultyLevel: json['difficulty_level'] as int? ?? 1,
+      difficultyLevel: (json['difficulty_level'] as num?)?.toInt() ?? 1,
       assignedRegionId: json['assigned_region_id'] as String? ?? 'sound_garden',
       assignedGameTypes: List<String>.from(
         (json['assigned_game_types'] as List<dynamic>?) ??
             const ['discover_word', 'listen_and_choose', 'name_the_picture'],
       ),
       isActive: json['is_active'] as bool? ?? true,
-      createdAt:
-          DateTime.tryParse(json['created_at'] as String? ?? '') ??
-          DateTime.now(),
+      createdAt: _parseDateTime(json['created_at']),
     );
   }
 

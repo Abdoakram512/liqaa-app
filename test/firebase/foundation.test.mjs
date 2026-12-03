@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {after, before, test} from 'node:test';
 import {initializeTestEnvironment, assertFails, assertSucceeds} from '@firebase/rules-unit-testing';
-import {doc, setDoc, getDoc, updateDoc, collection, getDocs, serverTimestamp} from 'firebase/firestore';
+import {doc, setDoc, getDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp} from 'firebase/firestore';
 import assert from 'node:assert/strict';
 import {initializeApp, deleteApp} from 'firebase/app';
 import {getAuth, connectAuthEmulator, createUserWithEmailAndPassword,
@@ -74,4 +74,149 @@ test('real Auth emulator: registration, wrong password, logout and email link re
     await signOut(auth);
     assert.equal(auth.currentUser,null);
   } finally { await deleteApp(app); }
+});
+
+const sampleCase = (specialistUid, caseId = 'case_1', overrides = {}) => ({
+  id: caseId,
+  specialist_uid: specialistUid,
+  child_name: 'يوسف محمود',
+  age_years: 6,
+  guardian_phone: '01099887766',
+  target_phonemes: ['س', 'ر'],
+  clinical_notes: 'يحتاج إلى تدريب تدريجي على صوت السين.',
+  status: 'active',
+  created_at: serverTimestamp(),
+  updated_at: serverTimestamp(),
+  ...overrides,
+});
+
+test('approved specialist can create, read, list, update, and delete own cases', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+  const caseRef = doc(specA, 'specialists/specA/cases/case_1');
+
+  await assertSucceeds(setDoc(caseRef, sampleCase('specA', 'case_1')));
+  const fetched = await assertSucceeds(getDoc(caseRef));
+  assert.equal(fetched.data().child_name, 'يوسف محمود');
+
+  const list = await assertSucceeds(getDocs(collection(specA, 'specialists/specA/cases')));
+  assert.equal(list.docs.length, 1);
+
+  await assertSucceeds(updateDoc(caseRef, {
+    status: 'followUp',
+    clinical_notes: 'تحسن ملحوظ في نطق السين.',
+    updated_at: serverTimestamp(),
+  }));
+  const updated = await assertSucceeds(getDoc(caseRef));
+  assert.equal(updated.data().status, 'followUp');
+
+  await assertSucceeds(deleteDoc(caseRef));
+});
+
+test('unauthenticated access to specialist cases is denied', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+  await assertSucceeds(setDoc(doc(specA, 'specialists/specA/cases/case_unauth'), sampleCase('specA', 'case_unauth')));
+
+  const anon = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(anon, 'specialists/specA/cases/case_unauth')));
+  await assertFails(getDocs(collection(anon, 'specialists/specA/cases')));
+  await assertFails(setDoc(doc(anon, 'specialists/specA/cases/case_new'), sampleCase('specA', 'case_new')));
+  await assertFails(updateDoc(doc(anon, 'specialists/specA/cases/case_unauth'), {status: 'completed', updated_at: serverTimestamp()}));
+  await assertFails(deleteDoc(doc(anon, 'specialists/specA/cases/case_unauth')));
+});
+
+test('cross-specialist access to cases is denied', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+  const specB = env.authenticatedContext('specB', {role: 'specialist'}).firestore();
+
+  await assertSucceeds(setDoc(doc(specA, 'specialists/specA/cases/case_private'), sampleCase('specA', 'case_private')));
+
+  await assertFails(getDoc(doc(specB, 'specialists/specA/cases/case_private')));
+  await assertFails(getDocs(collection(specB, 'specialists/specA/cases')));
+  await assertFails(setDoc(doc(specB, 'specialists/specA/cases/case_inject'), sampleCase('specA', 'case_inject')));
+  await assertFails(updateDoc(doc(specB, 'specialists/specA/cases/case_private'), {child_name: 'مخترق', updated_at: serverTimestamp()}));
+  await assertFails(deleteDoc(doc(specB, 'specialists/specA/cases/case_private')));
+});
+
+test('child and parent accounts cannot read or write specialist cases', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+  await assertSucceeds(setDoc(doc(specA, 'specialists/specA/cases/case_role_check'), sampleCase('specA', 'case_role_check')));
+
+  const child = env.authenticatedContext('child1', {role: 'child'}).firestore();
+  await assertFails(getDoc(doc(child, 'specialists/specA/cases/case_role_check')));
+  await assertFails(setDoc(doc(child, 'specialists/child1/cases/case_child'), sampleCase('child1', 'case_child')));
+
+  const parent = env.authenticatedContext('parent1', {role: 'parent'}).firestore();
+  await assertFails(getDoc(doc(parent, 'specialists/specA/cases/case_role_check')));
+  await assertFails(setDoc(doc(parent, 'specialists/parent1/cases/case_parent'), sampleCase('parent1', 'case_parent')));
+});
+
+test('unapproved user with requestedRole specialist profile cannot access specialist cases', async () => {
+  const pending = env.authenticatedContext('pendingSpec', {}).firestore();
+  await assertSucceeds(setDoc(doc(pending, 'profiles/pendingSpec'), profile()));
+  await assertFails(getDocs(collection(pending, 'specialists/pendingSpec/cases')));
+  await assertFails(setDoc(doc(pending, 'specialists/pendingSpec/cases/case_pending'), sampleCase('pendingSpec', 'case_pending')));
+});
+
+test('invalid, unexpected, or tampered fields on specialist cases are rejected', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+
+  // Unexpected field
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_extra'), {
+    ...sampleCase('specA', 'case_bad_extra'),
+    unauthorized_admin_flag: true,
+  }));
+
+  // Empty child_name
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_name'),
+    sampleCase('specA', 'case_bad_name', {child_name: '   '})));
+
+  // Out-of-range age_years
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_age'),
+    sampleCase('specA', 'case_bad_age', {age_years: 0})));
+
+  // Invalid status
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_status'),
+    sampleCase('specA', 'case_bad_status', {status: 'deleted'})));
+
+  // Mismatched specialist_uid
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_bad_owner'),
+    sampleCase('specB', 'case_bad_owner')));
+
+  // Missing required field (clinical_notes omitted)
+  const missingNotes = sampleCase('specA', 'case_missing');
+  delete missingNotes.clinical_notes;
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_missing'), missingNotes));
+
+  // Mutating created_at on update is rejected
+  const validRef = doc(specA, 'specialists/specA/cases/case_immutable_created');
+  await assertSucceeds(setDoc(validRef, sampleCase('specA', 'case_immutable_created')));
+  await assertFails(updateDoc(validRef, {
+    created_at: new Date('2020-01-01T00:00:00Z'),
+    updated_at: serverTimestamp(),
+  }));
+});
+
+test('approved specialist subcollections follow ownership and schema validation', async () => {
+  const specA = env.authenticatedContext('specA', {role: 'specialist'}).firestore();
+  const specB = env.authenticatedContext('specB', {role: 'specialist'}).firestore();
+
+  await assertSucceeds(setDoc(doc(specA, 'specialists/specA/cases/case_sub'), sampleCase('specA', 'case_sub')));
+  const noteRef = doc(specA, 'specialists/specA/cases/case_sub/notes/note_1');
+  await assertSucceeds(setDoc(noteRef, {
+    id: 'note_1',
+    case_id: 'case_sub',
+    specialist_uid: 'specA',
+    content: 'ملاحظة جلسة أولى',
+    created_at: serverTimestamp(),
+  }));
+
+  await assertFails(getDoc(doc(specB, 'specialists/specA/cases/case_sub/notes/note_1')));
+  await assertFails(setDoc(doc(specA, 'specialists/specA/cases/case_sub/notes/note_bad'), {
+    id: 'note_bad',
+    case_id: 'case_sub',
+    specialist_uid: 'specA',
+    content: 'ملاحظة',
+    created_at: serverTimestamp(),
+    extra: 'forbidden',
+  }));
 });

@@ -54,6 +54,17 @@ class SpecialistLocalRepository implements SpecialistRepository {
 
   SpecialistLocalRepository(this._prefs, {this.accountId});
 
+  /// Non-destructively counts locally persisted cases on this device without
+  /// modifying, migrating, or deleting any existing [SharedPreferences] keys.
+  int countSavedCasesSync() {
+    final scopedCount = _readList(_casesKey, SpecialistCase.fromJson).length;
+    if (scopedCount > 0 || accountId == null) return scopedCount;
+    return _readList(
+      'yasser_specialist_cases_v1',
+      SpecialistCase.fromJson,
+    ).length;
+  }
+
   List<T> _readList<T>(
     String key,
     T Function(Map<String, dynamic> json) parser,

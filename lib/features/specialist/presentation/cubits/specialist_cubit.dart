@@ -3,14 +3,19 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/ai/models/pronunciation_assessment.dart';
 import '../../../../core/ai/models/vocabulary_word.dart';
 import '../../data/models/specialist_models.dart';
+import '../../data/repos/firestore_specialist_repository.dart';
 import '../../data/repos/specialist_repository.dart';
 import 'specialist_state.dart';
 
 class SpecialistCubit extends Cubit<SpecialistState> {
   final SpecialistRepository _repository;
+  final int legacyLocalCasesCount;
   int _idCounter = 0;
 
-  SpecialistCubit(this._repository) : super(const SpecialistState());
+  SpecialistCubit(this._repository, {this.legacyLocalCasesCount = 0})
+    : super(const SpecialistState());
+
+  bool get isCloudSynced => _repository is FirestoreSpecialistRepository;
 
   String _generateId(String prefix) {
     _idCounter += 1;
@@ -58,6 +63,76 @@ class SpecialistCubit extends Cubit<SpecialistState> {
     }
   }
 
+  Future<SpecialistCase?> loadCaseById(String caseId) async {
+    emit(state.copyWith(isLoading: true, clearError: true));
+    try {
+      final fetched = await _repository.getCaseById(caseId);
+      if (fetched == null) {
+        if (isClosed) return null;
+        emit(
+          state.copyWith(
+            isLoading: false,
+            allCases: state.allCases.where((c) => c.id != caseId).toList(),
+          ),
+        );
+        return null;
+      }
+
+      final details = await Future.wait([
+        _repository.getNotes(caseId),
+        _repository.getSessions(caseId: caseId),
+        _repository.getAttempts(caseId: caseId),
+        _repository.getAssignments(caseId: caseId),
+      ]);
+      final notes = details[0] as List<SpecialistNoteEntry>;
+      final sessions = details[1] as List<TrainingSessionRecord>;
+      final attempts = details[2] as List<PronunciationAttemptRecord>;
+      final assignments = details[3] as List<SpecialistActivityAssignment>;
+
+      if (isClosed) return fetched;
+      final updatedCases = [
+        fetched,
+        ...state.allCases.where((c) => c.id != caseId),
+      ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      final updatedNotes = Map<String, List<SpecialistNoteEntry>>.from(
+        state.notesByCase,
+      )..[caseId] = notes;
+      final updatedSessions = [
+        ...sessions,
+        ...state.allSessions.where((s) => s.caseId != caseId),
+      ];
+      final updatedAttempts = [
+        ...attempts,
+        ...state.allAttempts.where((a) => a.caseId != caseId),
+      ];
+      final updatedAssignments = [
+        ...assignments,
+        ...state.allAssignments.where((a) => a.caseId != caseId),
+      ];
+
+      emit(
+        state.copyWith(
+          isLoading: false,
+          allCases: updatedCases,
+          allSessions: updatedSessions,
+          allAttempts: updatedAttempts,
+          notesByCase: updatedNotes,
+          allAssignments: updatedAssignments,
+        ),
+      );
+      return fetched;
+    } catch (e) {
+      if (isClosed) return null;
+      emit(
+        state.copyWith(
+          isLoading: false,
+          errorMessage: 'تعذّر تحميل بيانات الحالة: $e',
+        ),
+      );
+      return null;
+    }
+  }
+
   void setSearchQuery(String query) {
     emit(state.copyWith(searchQuery: query));
   }
@@ -92,24 +167,38 @@ class SpecialistCubit extends Cubit<SpecialistState> {
       createdAt: now,
       updatedAt: now,
     );
-    await _repository.saveCase(created);
-    if (clinicalNotes.trim().isNotEmpty) {
-      await _repository.addNote(
-        SpecialistNoteEntry(
-          id: _generateId('note'),
-          caseId: created.id,
-          content: clinicalNotes.trim(),
-          createdAt: now,
-        ),
-      );
+    try {
+      await _repository.saveCase(created);
+      if (clinicalNotes.trim().isNotEmpty) {
+        await _repository.addNote(
+          SpecialistNoteEntry(
+            id: _generateId('note'),
+            caseId: created.id,
+            content: clinicalNotes.trim(),
+            createdAt: now,
+          ),
+        );
+      }
+      await loadWorkspace();
+      return created;
+    } catch (e) {
+      if (!isClosed) {
+        emit(state.copyWith(errorMessage: 'تعذّر حفظ بيانات الحالة: $e'));
+      }
+      rethrow;
     }
-    await loadWorkspace();
-    return created;
   }
 
   Future<void> updateCase(SpecialistCase updated) async {
-    await _repository.saveCase(updated.copyWith(updatedAt: DateTime.now()));
-    await loadWorkspace();
+    try {
+      await _repository.saveCase(updated.copyWith(updatedAt: DateTime.now()));
+      await loadWorkspace();
+    } catch (e) {
+      if (!isClosed) {
+        emit(state.copyWith(errorMessage: 'تعذّر تحديث بيانات الحالة: $e'));
+      }
+      rethrow;
+    }
   }
 
   Future<void> deleteCase(String caseId) async {
