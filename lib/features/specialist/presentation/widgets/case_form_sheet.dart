@@ -709,7 +709,7 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                               shape: YasserShapes.squircle(12),
                             ),
                             child: Text(
-                              'حقول خاصة بتدريب تطبيق لقاء ولا تُعد جزءاً من بنود استمارة المقياس الأصلية.',
+                              'حقول خاصة بتدريب تطبيق المقياس ولا تُعد جزءاً من بنود استمارة المقياس الأصلية.',
                               style: AppTextStyles.labelSmall.copyWith(
                                 color: AppColors.textSecondary,
                               ),

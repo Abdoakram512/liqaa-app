@@ -570,7 +570,33 @@ class _WorldMapViewState extends State<WorldMapView>
                     ],
                   ),
                 ),
-                SizedBox(width: 8.w),
+                SizedBox(width: 6.w),
+                Tooltip(
+                  message: 'عن المقياس والمؤلف',
+                  child: InkWell(
+                    onTap: () => context.push(AppRoutes.about),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: ShapeDecoration(
+                        color: AppColors.surface,
+                        shape: YasserShapes.squircle(
+                          12,
+                          side: BorderSide(
+                            color: AppColors.primary.withValues(alpha: 0.28),
+                          ),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.menu_book_rounded,
+                        size: 19,
+                        color: AppColors.primaryDeep,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: 6.w),
                 Semantics(
                   button: true,
                   label: _accessibleListMode

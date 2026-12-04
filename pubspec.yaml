@@ -1,5 +1,5 @@
 name: liqaa_app
-description: "LIQAA - Phonological and Phonemic Awareness Mobile Application"
+description: "PAPS-II - Phonological Awareness Pictorial Scale mobile application"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -84,7 +84,6 @@ flutter_native_splash:
   color: "#FFF7EA"
   color_dark: "#FFF7EA"
   image: "assets/branding/launcher/app_icon.png"
-  branding: "assets/branding/logo/liqaa_logo.png"
   android_12:
     color: "#FFF7EA"
     image: "assets/branding/launcher/app_icon_foreground.png"
@@ -97,8 +96,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/branding/logo/
-    - assets/branding/launcher/
+    - assets/branding/cover/
     - assets/branding/splash/
     - assets/images/yasser/original/
     - assets/images/yasser/poses/

@@ -75,7 +75,7 @@ class AuthGatewayView extends StatelessWidget {
                             SizedBox(width: 8.w),
                             Flexible(
                               child: Text(
-                                'منصة لِقَاء للوعي الصوتي والتخاطب',
+                                'مقياس الوعي الصوتي المصوّر (PAPS-II)',
                                 style: AppTextStyles.labelMedium.copyWith(
                                   color: AppColors.primaryDeep,
                                   fontWeight: FontWeight.w800,
@@ -123,7 +123,7 @@ class AuthGatewayView extends StatelessWidget {
                       child: Column(
                         children: [
                           Text(
-                            'أهلاً بك يا بطل في عالم الأصوات!',
+                            'أهلاً بيك معنا في عالم الأصوات!',
                             textAlign: TextAlign.center,
                             style: AppTextStyles.headlineSmall.copyWith(
                               color: AppColors.primaryDeep,
@@ -237,6 +237,11 @@ class AuthGatewayView extends StatelessWidget {
                     ],
 
                     SizedBox(height: 12.h),
+                    TextButton.icon(
+                      onPressed: () => context.push(AppRoutes.about),
+                      icon: const Icon(Icons.menu_book_rounded, size: 17),
+                      label: const Text('عن المقياس والمؤلف'),
+                    ),
                     TextButton.icon(
                       onPressed: () => context.go(AppRoutes.onboarding),
                       icon: const Icon(Icons.replay_rounded, size: 17),

@@ -70,6 +70,17 @@ final class YasserRiveController extends rive.RiveWidgetController {
     YasserAnimationState.idle,
   );
 
+  // Smooth runtime rig refinement state (restored before every Rive tick so
+  // offsets never accumulate across frames).
+  final List<VoidCallback> _rigRestores = [];
+  double _stateElapsed = 0.0;
+  double _blendWave = 0.0;
+  double _blendDiscovery = 0.0;
+  double _blendReady = 0.0;
+  double _blendPeek = 0.0;
+  Offset? _restHandL;
+  Offset? _restHandR;
+
   /// Optional notifier fired whenever rig state or ViewModel values update for QA UI.
   final VoidCallback? onTelemetryTick;
 
@@ -113,6 +124,10 @@ final class YasserRiveController extends rive.RiveWidgetController {
       _viewModel = viewModel;
       _cacheDebugComponents();
       super.advance(0);
+      final tL = _cachedComponents['P1_HandTarget_ScreenL'];
+      final tR = _cachedComponents['P1_HandTarget_ScreenR'];
+      if (tL != null) _restHandL = Offset(tL.x, tL.y);
+      if (tR != null) _restHandR = Offset(tR.x, tR.y);
     } catch (_) {
       _disposeCachedComponents();
       super.dispose();
@@ -133,6 +148,8 @@ final class YasserRiveController extends rive.RiveWidgetController {
       'P1_UpperArm_ScreenR',
       'P1_Forearm_ScreenR',
       'P1_Hand_ScreenR',
+      'P1_Hand_ScreenR_Index',
+      'P1_Hand_ScreenR_Middle',
       'P1_Thigh_ScreenL',
       'P1_Shin_ScreenL',
       'P1_Ankle_ScreenL',
@@ -200,6 +217,9 @@ final class YasserRiveController extends rive.RiveWidgetController {
   void applyMapping(YasserStateMapping mapping) {
     final prevState = _mapping.semanticState;
     _mapping = mapping;
+    if (prevState != mapping.semanticState) {
+      _stateElapsed = 0.0;
+    }
     _syncBooleanAndNumberInputs();
 
     final triggerName = mapping.riveViewModelTrigger;
@@ -391,6 +411,231 @@ final class YasserRiveController extends rive.RiveWidgetController {
     );
   }
 
+  void _restoreRigRefinements() {
+    for (var i = _rigRestores.length - 1; i >= 0; i--) {
+      _rigRestores[i]();
+    }
+    _rigRestores.clear();
+  }
+
+  static double _smoothApproach(
+    double current,
+    double target,
+    double rate,
+    double dt,
+  ) {
+    if (dt <= 0) return current;
+    final alpha = (1.0 - math.exp(-rate * dt)).clamp(0.0, 1.0);
+    final next = current + (target - current) * alpha;
+    return (target - next).abs() < 0.002 ? target : next;
+  }
+
+  static double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+  bool _applyRigRefinements(double dt) {
+    final st = _mapping.semanticState;
+    final bool wantWave =
+        st == YasserAnimationState.waving ||
+        st == YasserAnimationState.onboardingWelcome;
+    final bool wantDiscovery = st == YasserAnimationState.onboardingDiscovery;
+    final bool wantReady = st == YasserAnimationState.onboardingReady;
+    final bool wantPeek = _mapping.rivePasswordTyping && _mapping.riveIsPeeking;
+
+    _stateElapsed += dt;
+
+    if (reducedMotion) {
+      _blendWave = wantWave ? 1.0 : 0.0;
+      _blendDiscovery = wantDiscovery ? 1.0 : 0.0;
+      _blendReady = wantReady ? 1.0 : 0.0;
+      _blendPeek = wantPeek ? 1.0 : 0.0;
+    } else {
+      _blendWave = _smoothApproach(_blendWave, wantWave ? 1.0 : 0.0, 9.5, dt);
+      _blendDiscovery = _smoothApproach(
+        _blendDiscovery,
+        wantDiscovery ? 1.0 : 0.0,
+        8.5,
+        dt,
+      );
+      _blendReady = _smoothApproach(
+        _blendReady,
+        wantReady ? 1.0 : 0.0,
+        9.0,
+        dt,
+      );
+      _blendPeek = _smoothApproach(_blendPeek, wantPeek ? 1.0 : 0.0, 11.0, dt);
+    }
+
+    final bool hasAny =
+        _blendWave > 0.001 ||
+        _blendDiscovery > 0.001 ||
+        _blendReady > 0.001 ||
+        _blendPeek > 0.001;
+    if (!hasAny) return false;
+
+    final tL = _cachedComponents['P1_HandTarget_ScreenL'];
+    final tR = _cachedComponents['P1_HandTarget_ScreenR'];
+    final hL = _cachedComponents['P1_Hand_ScreenL'];
+    final hR = _cachedComponents['P1_Hand_ScreenR'];
+    final head = _cachedComponents['P1_Neck_Head'];
+
+    if (tL != null) {
+      final bx = tL.x;
+      final by = tL.y;
+      _rigRestores.add(() {
+        tL.x = bx;
+        tL.y = by;
+      });
+    }
+    if (tR != null) {
+      final bx = tR.x;
+      final by = tR.y;
+      _rigRestores.add(() {
+        tR.x = bx;
+        tR.y = by;
+      });
+    }
+    if (hL != null) {
+      final br = hL.rotation;
+      final bsx = hL.scaleX;
+      final bsy = hL.scaleY;
+      _rigRestores.add(() {
+        hL.rotation = br;
+        hL.scaleX = bsx;
+        hL.scaleY = bsy;
+      });
+    }
+    if (hR != null) {
+      final br = hR.rotation;
+      final bsx = hR.scaleX;
+      final bsy = hR.scaleY;
+      _rigRestores.add(() {
+        hR.rotation = br;
+        hR.scaleX = bsx;
+        hR.scaleY = bsy;
+      });
+    }
+    if (head != null) {
+      final br = head.rotation;
+      _rigRestores.add(() => head.rotation = br);
+    }
+
+    final restL = _restHandL ?? const Offset(-54.7, -17.7);
+    final restR = _restHandR ?? const Offset(75.3, -23.7);
+    final double phase = reducedMotion ? 0.45 : _stateElapsed;
+
+    // 1. Anatomically accurate, outward-facing natural wave (waving & onboardingWelcome).
+    //    Keeps arm comfortably extended (~90-95px from shoulder) so the yellow sleeve
+    //    never creases upward, and aligns thumb inward toward Yasser's face.
+    if (_blendWave > 0.001 && tL != null && hL != null) {
+      final sway = reducedMotion ? 0.0 : math.sin(phase * 5.0);
+      final lagSway = reducedMotion ? 0.0 : math.sin(phase * 5.0 - 0.5);
+      final targetX = -114.0 + 10.0 * sway;
+      final targetY = -178.0 - 6.0 * sway.abs();
+      tL.x = _lerp(tL.x, targetX, _blendWave);
+      tL.y = _lerp(tL.y, targetY, _blendWave);
+      // Onboarding Scene 1 swaps to the open-palm sprite (thumb already inward at scaleY=+1);
+      // base idle/wave hand sprite needs scaleY=-1 when raised so thumb faces inward.
+      final bool isOnboardingOpenPalm = _mapping.riveOnboardingScene == 1;
+      if (!isOnboardingOpenPalm && _blendWave > 0.45) {
+        hL.scaleY = -1.0;
+      }
+      hL.rotation = _lerp(
+        hL.rotation,
+        (isOnboardingOpenPalm ? -0.10 : 0.14) + 0.22 * lagSway,
+        _blendWave,
+      );
+      if (tR != null) {
+        tR.x = _lerp(tR.x, restR.dx + 4.0, _blendWave);
+        tR.y = _lerp(tR.y, restR.dy - 4.0, _blendWave);
+      }
+      if (head != null) {
+        head.rotation = _lerp(
+          head.rotation,
+          head.rotation - 0.04 - 0.018 * sway,
+          _blendWave,
+        );
+      }
+    }
+
+    // 2. Smooth, natural inviting presenting pose for onboardingDiscovery
+    //    (eliminates the twisted chicken-wing arm & high-hunched elbow).
+    if (_blendDiscovery > 0.001 && tL != null && hL != null) {
+      final floatY = reducedMotion ? 0.0 : math.sin(phase * 2.4) * 5.0;
+      final floatX = reducedMotion ? 0.0 : math.cos(phase * 2.4) * 3.0;
+      tL.x = _lerp(tL.x, -112.0 + floatX, _blendDiscovery);
+      tL.y = _lerp(tL.y, -30.0 + floatY, _blendDiscovery);
+      hL.rotation = _lerp(hL.rotation, -0.22, _blendDiscovery);
+      if (tR != null) {
+        tR.x = _lerp(tR.x, restR.dx + 12.0, _blendDiscovery);
+        tR.y = _lerp(tR.y, restR.dy - 8.0 + floatY * 0.4, _blendDiscovery);
+      }
+      if (head != null) {
+        head.rotation = _lerp(
+          head.rotation,
+          head.rotation + 0.04,
+          _blendDiscovery,
+        );
+      }
+    }
+
+    // 3. Enthusiastic, balanced double-arm V-cheer for onboardingReady
+    //    (clean smooth sleeves, replaces stiff horizontal crab elbows).
+    if (_blendReady > 0.001 &&
+        tL != null &&
+        tR != null &&
+        hL != null &&
+        hR != null) {
+      final bounce = reducedMotion ? 0.0 : math.sin(phase * 3.4) * 5.0;
+      tL.x = _lerp(tL.x, -114.0, _blendReady);
+      tL.y = _lerp(tL.y, -176.0 - bounce, _blendReady);
+      tR.x = _lerp(tR.x, 134.0, _blendReady);
+      tR.y = _lerp(tR.y, -174.0 - bounce * 0.9, _blendReady);
+      if (_blendReady > 0.45) {
+        hL.scaleY = -1.0;
+        hR.scaleY = -1.0;
+      }
+      hL.rotation = _lerp(
+        hL.rotation,
+        0.12 + 0.06 * (bounce / 5.0),
+        _blendReady,
+      );
+      hR.rotation = _lerp(
+        hR.rotation,
+        -0.12 - 0.06 * (bounce / 5.0),
+        _blendReady,
+      );
+    }
+
+    // 4. Clean peeking eye alignment during password visibility toggle:
+    //    ScreenL stays firmly over EyeL while ScreenR lowers smoothly to his
+    //    relaxed side pose so EyeR peeks out clearly, adorably, and completely
+    //    unobstructed with a natural sleeve silhouette.
+    if (_blendPeek > 0.001 && tR != null && hR != null) {
+      tR.x = _lerp(tR.x, restR.dx + 6.0, _blendPeek);
+      tR.y = _lerp(tR.y, restR.dy - 4.0, _blendPeek);
+      hR.rotation = _lerp(hR.rotation, 0.0, _blendPeek);
+      if (tL != null) {
+        // Keep ScreenL anchored firmly over EyeL.
+        tL.x = _lerp(tL.x, -22.0, _blendPeek);
+        tL.y = _lerp(tL.y, -197.0, _blendPeek);
+      }
+      if (head != null) {
+        head.rotation = _lerp(head.rotation, head.rotation + 0.055, _blendPeek);
+      }
+    }
+
+    // Keep unused restL referenced only if needed by future blends.
+    assert(restL.dx.isFinite);
+
+    // Flush bone/IK target edits immediately without re-applying the state machine.
+    // ignore: invalid_use_of_internal_member
+    artboard.updatePass();
+    return wantWave ||
+        wantDiscovery ||
+        wantReady ||
+        (_blendPeek > 0.001 && _blendPeek < 0.999);
+  }
+
   @override
   bool advance(double elapsedSeconds) {
     if (_isPaused && _pendingStepFrames <= 0) {
@@ -406,15 +651,18 @@ final class YasserRiveController extends rive.RiveWidgetController {
       dt = elapsedSeconds * playbackSpeed.clamp(0.05, 2.0);
     }
 
+    _restoreRigRefinements();
     _syncBooleanAndNumberInputs();
     final gazeChanged = _advanceGaze(dt);
     final machineChanged = super.advance(dt);
+    final rigChanged = _applyRigRefinements(dt);
     onTelemetryTick?.call();
-    return active && (machineChanged || gazeChanged);
+    return active && (machineChanged || gazeChanged || rigChanged);
   }
 
   @override
   void dispose() {
+    _restoreRigRefinements();
     _disposeCachedComponents();
     super.dispose();
     _viewModel.dispose();

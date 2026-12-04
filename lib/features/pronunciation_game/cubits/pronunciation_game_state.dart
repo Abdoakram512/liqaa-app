@@ -47,7 +47,7 @@ class PronunciationGameState extends Equatable {
     this.totalStarsEarned = 0,
     this.wordsMasteredCount = 0,
     this.attemptsCount = 0,
-    this.yasserMessage = 'أهلاً بيك يا بطل! جاهز ننطق سوا؟',
+    this.yasserMessage = 'أهلاً بيك! جاهز نلعب وننطق سوا؟',
     this.yasserPose = 'waving',
     this.errorMessage,
     this.isPlayingAudioPrompt = false,

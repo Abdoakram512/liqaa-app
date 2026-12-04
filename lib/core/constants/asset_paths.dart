@@ -1,13 +1,6 @@
 abstract final class AssetPaths {
   // Branding
-  static const String appIcon = 'assets/branding/launcher/app_icon.png';
-  static const String appIconForeground =
-      'assets/branding/launcher/app_icon_foreground.png';
-  static const String appIconBackground =
-      'assets/branding/launcher/app_icon_background.png';
-  static const String appLogo = 'assets/branding/logo/liqaa_logo.png';
-  static const String appLogoWhite =
-      'assets/branding/logo/liqaa_logo_white.png';
+  static const String scaleCover = 'assets/branding/cover/paps2_cover.jpg';
   static const String splashBackground =
       'assets/branding/splash/splash_background.png';
 

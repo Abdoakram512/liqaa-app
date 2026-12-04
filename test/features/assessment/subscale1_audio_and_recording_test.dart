@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liqaa_app/core/animation/yasser/yasser_interaction_engine.dart';
+import 'package:liqaa_app/core/widgets/yasser_avatar.dart';
+import 'package:liqaa_app/core/widgets/yasser_character.dart';
 import 'package:liqaa_app/features/assessment/data/subscale1_catalog.dart';
 import 'package:liqaa_app/features/assessment/presentation/cubits/subscale1_cubit.dart';
 import 'package:liqaa_app/features/assessment/presentation/views/subscale1_assessment_view.dart';
@@ -12,6 +15,17 @@ import 'package:liqaa_app/features/specialist/data/models/specialist_models.dart
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    YasserCharacter.enableRiveRuntime = false;
+    YasserAvatar.enableRepeatingAnimations = false;
+    YasserInteractionEngine.enableBlinkTimer = false;
+  });
+
+  tearDown(() {
+    YasserCharacter.enableRiveRuntime = true;
+    YasserAvatar.enableRepeatingAnimations = true;
+    YasserInteractionEngine.enableBlinkTimer = true;
+  });
   test(
     'subscale1 audio manifest references real WAV files with zero unscored/spoiler policy violations',
     () {
@@ -32,7 +46,7 @@ void main() {
 
       final assets = (decoded['assets'] as List<dynamic>)
           .cast<Map<String, dynamic>>();
-      expect(assets.length, 5);
+      expect(assets.length, 11);
       for (final a in assets) {
         expect(File(a['file_path'] as String).existsSync(), isTrue);
         expect(a['validation_status'], 'validated_non_scored_narration');

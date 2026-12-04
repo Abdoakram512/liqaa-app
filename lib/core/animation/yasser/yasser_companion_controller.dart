@@ -14,7 +14,7 @@ class YasserCompanionController extends ChangeNotifier {
 
   String _currentLocationId = 'yasser_home';
   String _currentLineArabic =
-      'أهلاً يا بطل! أنا ياسر صاحبك، يلا نبدأ مغامرتنا!';
+      'أهلاً بيك! أنا ياسر صاحبك، يلا نبدأ مغامرتنا سوا!';
   YasserAnimationState _contextualState = YasserAnimationState.greeting;
 
   YasserCompanionController({
@@ -109,7 +109,7 @@ class YasserCompanionController extends ChangeNotifier {
     setContext(
       locationId: regionId,
       state: YasserAnimationState.pointing,
-      messageArabic: 'يلا نستكشف $regionTitleArabic سوا يا بطل!',
+      messageArabic: 'يلا نستكشف $regionTitleArabic سوا!',
       duration: const Duration(milliseconds: 1800),
     );
   }

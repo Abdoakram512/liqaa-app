@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liqaa_app/core/animation/yasser/yasser_interaction_engine.dart';
+import 'package:liqaa_app/core/widgets/yasser_avatar.dart';
+import 'package:liqaa_app/core/widgets/yasser_character.dart';
 import 'package:liqaa_app/features/assessment/data/subscale1_catalog.dart';
 import 'package:liqaa_app/features/assessment/presentation/cubits/subscale1_cubit.dart';
 import 'package:liqaa_app/features/assessment/presentation/views/subscale1_assessment_view.dart';
@@ -11,6 +14,17 @@ import 'package:liqaa_app/features/specialist/presentation/cubits/specialist_cub
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    YasserCharacter.enableRiveRuntime = false;
+    YasserAvatar.enableRepeatingAnimations = false;
+    YasserInteractionEngine.enableBlinkTimer = false;
+  });
+
+  tearDown(() {
+    YasserCharacter.enableRiveRuntime = true;
+    YasserAvatar.enableRepeatingAnimations = true;
+    YasserInteractionEngine.enableBlinkTimer = true;
+  });
   testWidgets(
     'Subscale1AssessmentView completes 4-stage journey (hub, intro, training, scored, stage result), blind audio & checkpoint recovery without spoilers or overflow at 360x844',
     (tester) async {

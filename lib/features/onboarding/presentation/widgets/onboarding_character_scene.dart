@@ -83,34 +83,34 @@ class OnboardingCharacterScene extends StatelessWidget {
           Positioned(
             bottom: 42.h,
             right: 20.w - px * 0.4,
-            child:
-                YasserSpeechBubble(
-                      tailDirection: SpeechBubbleTailDirection.start,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12.w,
-                        vertical: 7.h,
+            child: () {
+              final bubble = YasserSpeechBubble(
+                tailDirection: SpeechBubbleTailDirection.start,
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 7.h),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.waving_hand_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    SizedBox(width: 5.w),
+                    Text(
+                      'أهلاً بيكم! أنا ياسر',
+                      style: AppTextStyles.labelMedium.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w800,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.waving_hand_rounded,
-                            size: 16,
-                            color: AppColors.primary,
-                          ),
-                          SizedBox(width: 5.w),
-                          Text(
-                            'أهلاً يا بطل!',
-                            style: AppTextStyles.labelMedium.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                    .animate(target: (!reduced && isActive) ? 1 : 0)
-                    .fadeIn(delay: 260.ms),
+                    ),
+                  ],
+                ),
+              );
+              if (reduced) return bubble;
+              return bubble
+                  .animate(target: isActive ? 1 : 0)
+                  .fadeIn(delay: 200.ms);
+            }(),
           ),
           Positioned(
             bottom: 4,
@@ -290,7 +290,7 @@ class OnboardingCharacterScene extends StatelessWidget {
                     ),
                     SizedBox(width: 6.w),
                     Text(
-                      'بطل الوعي الصوتي',
+                      'عالم الأصوات المصوّر',
                       style: AppTextStyles.labelMedium.copyWith(
                         color: AppColors.primaryDeep,
                         fontWeight: FontWeight.w900,

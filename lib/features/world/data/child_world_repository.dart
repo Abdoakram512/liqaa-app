@@ -27,7 +27,7 @@ class ChildWorldRepository {
       return [
         ChildProfile(
           id: 'profile_default',
-          displayName: 'بطل لقاء',
+          displayName: 'بطل الأصوات',
           createdAt: now,
           lastVisitedAt: now,
         ),
@@ -45,7 +45,7 @@ class ChildWorldRepository {
     return [
       ChildProfile(
         id: 'profile_default',
-        displayName: 'بطل لقاء',
+        displayName: 'بطل الأصوات',
         createdAt: now,
         lastVisitedAt: now,
       ),

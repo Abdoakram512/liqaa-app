@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:label="liqaa_app"
+        android:label="مقياس الوعي الصوتي المصوّر"
         android:name="${applicationName}"
         android:largeHeap="true"
         android:icon="@mipmap/launcher_icon">

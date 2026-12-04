@@ -267,8 +267,7 @@ class PronunciationRepository {
         targetPhoneme: targetWord.targetPhoneme,
         alignments: _deletedAlignments(targetWord),
         recognizedPhonemes: const [],
-        yasserFeedbackMessage:
-            'في دوشة حواليك يا بطل! روح لمكان هادي وقول تاني.',
+        yasserFeedbackMessage: 'في دوشة حواليك شوية! روح لمكان أهدى وجرب تاني.',
         yasserPose: 'thinking',
         latencyMs: sw.elapsedMilliseconds,
         passed: false,
@@ -1289,7 +1288,7 @@ class PronunciationRepository {
             targetPhoneme: 'ر',
             clinicalName: 'Lateralization (لدغة الراء إلى لام)',
             feedbackAr:
-                'برافو يا بطل! بدّلنا صوت الـ ر بالـ ل.. يلا نخلّي لساننا يهتز: أرررنب!',
+                'محاولة جميلة! بدّلنا صوت الـ ر بالـ ل.. يلا نخلّي لساننا يهتز: أرررنب!',
             yasserPose: 'thinking',
           ),
         ],

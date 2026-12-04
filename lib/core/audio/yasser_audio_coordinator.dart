@@ -29,20 +29,18 @@ enum YasserSfx {
 /// studio WAVs have not yet been recorded degrade gracefully to warm speech
 /// bubble copy + gentle harmonic cue without calling paid runtime TTS APIs.
 enum YasserVoiceCue {
-  welcomeHero(arabicText: 'أهلاً يا بطل! أنا ياسر، يلا نلعب بالأصوات!'),
+  welcomeHero(arabicText: 'أهلاً بيك! أنا ياسر، يلا نلعب بالأصوات سوا!'),
   listenExampleFirst(
     arabicText: 'اسمع الكلمة من ياسر الأول، وبعدها قولها بصوتك الجميل!',
   ),
-  yourTurnSpeak(
-    arabicText: 'دلوقتي دورك يا بطل! اضغط على المايك وانطق الكلمة.',
-  ),
-  praiseBravo(arabicText: 'برافو عليك يا بطل! نطقك واضح وممتاز!'),
+  yourTurnSpeak(arabicText: 'دلوقتي دورك! اضغط على المايك وقول الكلمة براحتك.'),
+  praiseBravo(arabicText: 'يا سلام عليك! صوتك طالع واضح وجميل قوي!'),
   retrySupportive(
-    arabicText: 'محاولة حلوة! معلش، يلا نسمع الكلمة ونجرب تاني بهدوء.',
+    arabicText: 'قريب أوي! تعالَ نسمع الكلمة ونجرب تاني بالراحة.',
   ),
   silenceHint(arabicText: 'مسمعتش صوتك كويس.. قرّب شوية من المايك وجرّب تاني!'),
   noiseHint(arabicText: 'فيه دوشة حوالينا.. يلا نجرب في مكان أهدى شوية!'),
-  sessionCompleted(arabicText: 'الله ينور يا بطل! خلصت جلسة التدريب بنجاح!');
+  sessionCompleted(arabicText: 'الله ينوّر عليك! خلصت جلسة التدريب بنجاح!');
 
   final String arabicText;
 

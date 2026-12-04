@@ -380,7 +380,7 @@ class AiLabCubit extends Cubit<AiLabState> {
     // ignore: deprecated_member_use
     await Share.share(
       jsonString,
-      subject: 'LIQAA AI Lab Diagnostic Report (${DateTime.now().toLocal()})',
+      subject: 'PAPS-II AI Lab Diagnostic Report (${DateTime.now().toLocal()})',
     );
   }
 

@@ -157,7 +157,7 @@ class _RegisterViewState extends State<RegisterView> {
     }
     if (_enteredName.isNotEmpty) {
       return switch (_selectedRole) {
-        UserRole.specialist => 'تشرفت بك يا أ. $_enteredName في منصة لقاء!',
+        UserRole.specialist => 'تشرفت بك يا أ. $_enteredName في مقياس الوعي الصوتي المصوّر!',
         UserRole.parent => 'أهلاً بك يا $_enteredName لمتابعة رحلة طفلك!',
         UserRole.admin => 'أهلاً بك في لوحة إدارة المنصة يا $_enteredName!',
         UserRole.child => 'أهلاً ببطلنا الجديد $_enteredName!',
@@ -301,7 +301,7 @@ class _RegisterViewState extends State<RegisterView> {
                       SizedBox(height: 14.h),
                       YasserTextField(
                         label: 'اسم المركز أو العيادة (اختياري)',
-                        hint: 'مثال: مركز لقاء للتخاطب وتنمية المهارات',
+                        hint: 'مثال: مركز النطق والتخاطب وتنمية المهارات',
                         variant: YasserFieldVariant.specialistCase,
                         controller: _organizationController,
                         focusNode: _organizationFocusNode,
@@ -379,7 +379,7 @@ class _RegisterViewState extends State<RegisterView> {
                     PrimaryButton(
                       label: _selectedRole == UserRole.specialist
                           ? 'إنشاء حساب وطلب اعتماد أخصائي'
-                          : 'انضم إلى مغامرة لقاء',
+                          : 'انضم إلى مغامرة ياسر',
                       icon: const Icon(
                         Icons.check_circle_outline_rounded,
                         color: Colors.white,

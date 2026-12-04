@@ -31,7 +31,7 @@ class ModelComparisonView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'مقارنة معمارية حقيقية للنماذج المثبتة في LIQAA',
+                  'مقارنة معمارية حقيقية للنماذج المثبتة في التطبيق',
                   style: AppTextStyles.titleSmall.copyWith(
                     fontWeight: FontWeight.bold,
                     color: Colors.blue.shade900,

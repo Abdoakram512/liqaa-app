@@ -19,6 +19,23 @@ void main() {
         's1_intro_friendly',
         's1_training_to_scored',
         's1_completion_praise',
+        'paps2_welcome_scale',
+        's1_stage_b_intro',
+        's1_stage_c_intro',
+        's1_stage_d_intro',
+        'yasser_mic_prompt',
+        's1_stage_complete_praise',
+        'onboarding_paps_welcome',
+        'onboarding_paps_explore',
+        'onboarding_paps_ready',
+        'yasser_praise_1',
+        'yasser_praise_2',
+        'yasser_praise_3',
+        'yasser_praise_4',
+        'yasser_retry_1',
+        'yasser_retry_2',
+        'yasser_tap_1',
+        'yasser_tap_2',
       ]) {
         final relPath = YasserPrompt.bundledAssetPathForScript(alias);
         expect(relPath, isNotNull, reason: 'Missing alias $alias');

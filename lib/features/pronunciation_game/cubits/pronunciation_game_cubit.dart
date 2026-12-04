@@ -9,8 +9,10 @@ import '../../../core/ai/audio_recorder_service.dart';
 import '../../../core/ai/models/pronunciation_assessment.dart';
 import '../../../core/ai/models/vocabulary_word.dart';
 import '../../../core/ai/pronunciation_repository.dart';
+import '../../../core/animation/yasser/yasser_animation_state.dart';
 import '../../../core/animation/yasser/yasser_viseme.dart';
 import '../../../core/audio/yasser_audio_coordinator.dart';
+import '../../../core/audio/yasser_encouragement_pool.dart';
 import '../../home/data/child_progress_service.dart';
 import '../models/yasser_prompt.dart';
 import 'pronunciation_game_state.dart';
@@ -218,7 +220,7 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
           currentWordIndex: 0,
           currentWord: currentWord,
           yasserMessage: _speechModelsReady
-              ? 'أهلاً بيك يا بطل! يلا ندوس على المايك وننطق سوا!'
+              ? YasserEncouragementPool.instance.nextReadyPrompt()
               : 'التدريب الصوتي مش جاهز دلوقتي. جرّب تاني.',
           yasserPose: 'waving',
         ),
@@ -350,7 +352,7 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
           isListening: true,
           clearAssessment: true,
           status: GameStatus.listening,
-          yasserMessage: 'ياسر سامعك.. اتكلم بوضوح يا بطل!',
+          yasserMessage: YasserEncouragementPool.instance.nextListeningCue(),
           yasserPose: 'thinking',
         ),
       );
@@ -359,7 +361,7 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
       if (_closing) return;
       final String msg = switch (e.kind) {
         AudioRecordingErrorKind.permissionDenied =>
-          'محتاجين إذن الميكروفون علشان نسمع صوتك يا بطل!',
+          'محتاجين إذن الميكروفون علشان نسمع صوتك الجميل!',
         AudioRecordingErrorKind.micBusy =>
           'الميكروفون مشغول دلوقتي.. استنى ثانية وجرّب تاني.',
         _ => 'حصل مشكلة في فتح الميكروفون.. جاهزين نجرب تاني!',
@@ -488,7 +490,14 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
             state.totalStarsEarned + (firstMastery ? assessment.stars : 0);
         final newMastered = _masteredWordIds.length;
 
+        final dynamicPraise = YasserEncouragementPool.instance.nextPraise();
         _audioCoordinator?.playSfx(YasserSfx.starReward);
+        unawaited(
+          _audioCoordinator?.playLineOrFallback(
+            scriptId: dynamicPraise.scriptId,
+            arabicText: dynamicPraise.arabicText,
+          ),
+        );
 
         emit(
           state.copyWith(
@@ -502,12 +511,18 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
           ),
         );
       } else {
-        _audioCoordinator?.playSfx(
-          assessment.errorType == AssessmentErrorType.noSpeech ||
-                  assessment.errorType == AssessmentErrorType.poorAudioQuality
-              ? YasserSfx.retryGentle
-              : YasserSfx.retryGentle,
-        );
+        _audioCoordinator?.playSfx(YasserSfx.retryGentle);
+        if (assessment.errorType != AssessmentErrorType.noSpeech &&
+            assessment.errorType != AssessmentErrorType.poorAudioQuality) {
+          final gentleRetry = YasserEncouragementPool.instance
+              .nextGentleRetry();
+          unawaited(
+            _audioCoordinator?.playLineOrFallback(
+              scriptId: gentleRetry.scriptId,
+              arabicText: gentleRetry.arabicText,
+            ),
+          );
+        }
 
         emit(
           state.copyWith(
@@ -590,6 +605,24 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
     }
   }
 
+  /// Interactive reaction when the child taps Yasser on screen.
+  Future<void> reactToCharacterTap() async {
+    if (!_canInteract) return;
+    final reaction = YasserEncouragementPool.instance.nextTapReaction();
+    emit(
+      state.copyWith(
+        yasserMessage: reaction.arabicText,
+        yasserPose: reaction.pose == YasserAnimationState.waving
+            ? 'waving'
+            : 'celebrating',
+      ),
+    );
+    await _audioCoordinator?.playLineOrFallback(
+      scriptId: reaction.scriptId,
+      arabicText: reaction.arabicText,
+    );
+  }
+
   void _clearPrompt({required bool announceTurn}) {
     _prompt = null;
     emit(
@@ -600,7 +633,7 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
         isPlayingAudioPrompt: false,
         promptViseme: YasserViseme.rest,
         yasserMessage: announceTurn
-            ? 'دلوقتي دورك يا بطل! اضغط على الميكروفون وقول الكلمة.'
+            ? YasserEncouragementPool.instance.nextReadyPrompt()
             : state.yasserMessage,
       ),
     );

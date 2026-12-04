@@ -372,7 +372,7 @@ class ActivitySessionScaffold extends StatelessWidget {
                         config: config,
                         summaryText:
                             earnedSummaryText ??
-                            'عاش يا بطل! خلصنا النشاط سوا بكل حب ومهارة!',
+                            'يا سلام عليك! خلصنا النشاط سوا بكل حب ومهارة!',
                       )
                     : body,
               ),
@@ -489,7 +489,7 @@ class _AdventureSessionCompletedCardState
                 Text(
                   reward != null
                       ? 'مبروك! فتحت: ${reward.titleAr}'
-                      : 'أحسنت يا بطل!',
+                      : 'يا سلام عليك! عمل رائع!',
                   textAlign: TextAlign.center,
                   style: AppTextStyles.headlineMedium,
                 ),

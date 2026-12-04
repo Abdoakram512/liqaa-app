@@ -9,6 +9,7 @@ import '../animation/yasser/yasser_animation_state.dart';
 import '../animation/yasser/yasser_controller.dart';
 import '../animation/yasser/yasser_rive_controller.dart';
 import '../animation/yasser/yasser_viseme.dart';
+import 'yasser_avatar.dart';
 
 /// Flagship unified character widget for Yasser (ياسر).
 ///
@@ -98,7 +99,10 @@ class _YasserCharacterState extends State<YasserCharacter>
     _breathingController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
+    );
+    if (YasserAvatar.enableRepeatingAnimations) {
+      _breathingController.repeat(reverse: true);
+    }
 
     _breathingAnimation = Tween<double>(begin: 0.985, end: 1.015).animate(
       CurvedAnimation(

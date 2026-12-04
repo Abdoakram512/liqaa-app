@@ -1,5 +1,5 @@
 {
-  "app_name": "LIQAA",
+  "app_name": "Phonological Awareness Pictorial Scale (PAPS-II)",
   "app_tagline": "Phonological & Phonemic Awareness Platform",
   "splash_welcome": "Welcome to the World of Sounds!",
   "onboarding": {
@@ -9,27 +9,27 @@
     "start": "Let's Begin",
     "step_of": "Step {current} of {total}",
     "screen_1": {
-      "badge": "Your Cheerful Companion",
-      "title": "Hello! I'm Yasser, Your Guide",
-      "subtitle": "An engaging journey to explore sounds and letters step by step with warmth and fun."
+      "badge": "PAPS-II Scale",
+      "title": "Welcome with Yasser to PAPS-II",
+      "subtitle": "Authored by Prof. Dr. Adel Abdallah Mohamed — a warm, child-friendly journey into phonological awareness."
     },
     "screen_2": {
       "badge": "16 Phonological Skills",
-      "title": "Interactive Play & Sound Cards",
-      "subtitle": "We transformed 103 paper cards into delightful interactive sound games without any stress."
+      "title": "Interactive Play & Picture Cards",
+      "subtitle": "Explore sounds and words through 103 illustrated cards and playful activities with zero stress."
     },
     "screen_3": {
-      "badge": "Hero's Launchpad",
-      "title": "Ready to Begin the Adventure?",
-      "subtitle": "Every session is a celebration of growth and discovery. Step in and unlock your phonetic superpowers!"
+      "badge": "Ready to Begin",
+      "title": "Ready to Start Our Journey?",
+      "subtitle": "Let's discover the world of sounds together with warmth, encouragement, and joyful steps."
     }
   },
   "auth": {
     "title": "Authentication Gateway",
-    "subtitle": "Welcome back to LIQAA!",
+    "subtitle": "Welcome back to PAPS-II!",
     "notice": "Full specialist and child authentication will be activated in the next phase.",
     "role_specialist": "Specialist Portal",
-    "role_child": "Young Hero Portal",
+    "role_child": "Child Portal",
     "restart_onboarding": "Replay Yasser's Tour"
   },
   "errors": {

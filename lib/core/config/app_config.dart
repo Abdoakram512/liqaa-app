@@ -23,7 +23,7 @@ final class AppConfig {
   }) {
     current = AppConfig(
       environment: environment,
-      appTitle: 'LIQAA - لِقَاء',
+      appTitle: 'مقياس الوعي الصوتي المصوّر (PAPS-II)',
       apiBaseUrl: apiBaseUrl ?? 'https://api.liqaa.app/v1',
     );
   }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/animation/yasser/yasser_animation_state.dart';
@@ -18,6 +17,7 @@ class YasserSpeechFeedbackCard extends StatelessWidget {
   final bool isListening;
   final bool isPlayingAudioPrompt;
   final YasserViseme promptViseme;
+  final VoidCallback? onCharacterTap;
 
   const YasserSpeechFeedbackCard({
     super.key,
@@ -26,6 +26,7 @@ class YasserSpeechFeedbackCard extends StatelessWidget {
     this.isListening = false,
     this.isPlayingAudioPrompt = false,
     this.promptViseme = YasserViseme.rest,
+    this.onCharacterTap,
   });
 
   YasserAnimationState get _animation {
@@ -64,6 +65,9 @@ class YasserSpeechFeedbackCard extends StatelessWidget {
           width: 108.w.clamp(94.0, 124.0),
           height: 152.h.clamp(132.0, 170.0),
           enableTapReaction: !isListening && !isPlayingAudioPrompt,
+          onTap: (!isListening && !isPlayingAudioPrompt)
+              ? onCharacterTap
+              : null,
           showShadow: true,
         ),
 
@@ -123,7 +127,7 @@ class YasserSpeechFeedbackCard extends StatelessWidget {
                 ),
               ],
             ),
-          ).animate(target: reduced ? 0 : 1).fadeIn(duration: 260.ms),
+          ),
         ),
       ],
     );

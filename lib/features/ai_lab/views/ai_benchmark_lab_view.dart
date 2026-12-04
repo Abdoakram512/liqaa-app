@@ -689,7 +689,7 @@ class _AiBenchmarkLabViewState extends State<AiBenchmarkLabView> {
                                 // ignore: deprecated_member_use
                                 Share.share(
                                   _buildCsvExport(),
-                                  subject: 'LIQAA Benchmark CSV',
+                                  subject: 'PAPS-II Benchmark CSV',
                                 );
                               },
                             ),
@@ -700,7 +700,7 @@ class _AiBenchmarkLabViewState extends State<AiBenchmarkLabView> {
                                 // ignore: deprecated_member_use
                                 Share.share(
                                   _buildJsonExport(),
-                                  subject: 'LIQAA Benchmark JSON',
+                                  subject: 'PAPS-II Benchmark JSON',
                                 );
                               },
                             ),

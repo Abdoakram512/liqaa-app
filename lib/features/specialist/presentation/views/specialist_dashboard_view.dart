@@ -347,6 +347,12 @@ class _SpecialistDashboardViewState extends State<SpecialistDashboardView> {
           ),
         ),
         YasserIconButton(
+          icon: Icons.menu_book_rounded,
+          tooltip: 'عن المقياس والمؤلف',
+          onPressed: () => context.push(AppRoutes.about),
+        ),
+        SizedBox(width: 8.w),
+        YasserIconButton(
           icon: Icons.refresh_rounded,
           tooltip: 'تحديث الحالات',
           onPressed: () => context.read<SpecialistCubit>().loadWorkspace(),

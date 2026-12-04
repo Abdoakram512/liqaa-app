@@ -1,6 +1,6 @@
 {
-    "name": "liqaa_app",
-    "short_name": "liqaa_app",
+    "name": "مقياس الوعي الصوتي المصوّر",
+    "short_name": "PAPS-II",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

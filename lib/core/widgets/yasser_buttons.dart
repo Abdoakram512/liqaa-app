@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../theme/yasser_design_tokens.dart';
+import 'yasser_avatar.dart';
 import 'yasser_tactile_surface.dart';
 
 /// Lighter outline squircle button for tertiary / alternative actions.
@@ -215,6 +216,8 @@ class YasserRecordingButton extends StatefulWidget {
   final double liveAmplitude;
   final VoidCallback? onTap;
   final String statusLabel;
+  final double size;
+  final bool showStatusLabel;
 
   const YasserRecordingButton({
     super.key,
@@ -222,6 +225,8 @@ class YasserRecordingButton extends StatefulWidget {
     required this.onTap,
     required this.statusLabel,
     this.liveAmplitude = 0.0,
+    this.size = AppSpacing.recordingOrbSize,
+    this.showStatusLabel = true,
   });
 
   @override
@@ -252,8 +257,9 @@ class _YasserRecordingButtonState extends State<YasserRecordingButton>
   }
 
   void _syncAnimation() {
-    if (widget.state == RecordingOrbState.recording ||
-        widget.state == RecordingOrbState.processing) {
+    if (YasserAvatar.enableRepeatingAnimations &&
+        (widget.state == RecordingOrbState.recording ||
+            widget.state == RecordingOrbState.processing)) {
       if (!_pulseController.isAnimating) {
         _pulseController.repeat();
       }
@@ -277,37 +283,54 @@ class _YasserRecordingButtonState extends State<YasserRecordingButton>
         widget.state != RecordingOrbState.processing &&
         widget.state != RecordingOrbState.disabled;
 
-    final (Color fill, Color lip, IconData icon) = switch (widget.state) {
+    final (
+      Color fillTop,
+      Color fillBottom,
+      Color lip,
+      IconData icon,
+    ) = switch (widget.state) {
       RecordingOrbState.idle => (
+        const Color(0xFFFFA73B),
         AppColors.primary,
         AppColors.primaryDark,
         Icons.mic_rounded,
       ),
       RecordingOrbState.recording => (
+        const Color(0xFFFF7A68),
         AppColors.accentCoral,
         AppColors.accentCoralDark,
         Icons.stop_rounded,
       ),
       RecordingOrbState.processing => (
+        const Color(0xFF8374F7),
         AppColors.secondary,
         AppColors.secondaryDark,
         Icons.graphic_eq_rounded,
       ),
       RecordingOrbState.completed => (
+        const Color(0xFF39CA7E),
         AppColors.success,
         AppColors.successDark,
         Icons.check_rounded,
       ),
       RecordingOrbState.disabled => (
         AppColors.disabledSurface,
+        AppColors.disabledSurface,
         AppColors.disabledLip,
         Icons.mic_off_rounded,
       ),
     };
 
-    const double orbSize = AppSpacing.recordingOrbSize;
-    final double lipDepth = canInteract ? 6.0 : 2.5;
-    final double pressOffset = _isPressed ? 4.2 : 0.0;
+    final double orbSize = widget.size;
+    final double scale = orbSize / AppSpacing.recordingOrbSize;
+    final double radius = (orbSize * 0.31).clamp(16.0, 32.0);
+    final double lipDepth = (canInteract ? 6.5 : 2.5) * scale.clamp(0.7, 1.15);
+    final double pressOffset = _isPressed
+        ? (4.5 * scale.clamp(0.7, 1.15))
+        : 0.0;
+    final double haloW = orbSize * 1.48;
+    final double haloH = orbSize * 1.34;
+    final double iconSize = (orbSize * 0.50).clamp(24.0, 44.0);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -331,8 +354,8 @@ class _YasserRecordingButtonState extends State<YasserRecordingButton>
                 ? () => setState(() => _isPressed = false)
                 : null,
             child: SizedBox(
-              width: 128,
-              height: 116,
+              width: haloW,
+              height: haloH,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -345,18 +368,18 @@ class _YasserRecordingButtonState extends State<YasserRecordingButton>
                         animation: _pulseController,
                         builder: (context, _) {
                           return CustomPaint(
-                            size: const Size(128, 116),
+                            size: Size(haloW, haloH),
                             painter: _RecordingHaloPainter(
                               progress: _pulseController.value,
                               amplitude: widget.liveAmplitude,
-                              color: fill,
+                              color: fillBottom,
                             ),
                           );
                         },
                       ),
                     ),
 
-                  // 3D Tactile Squircle Orb
+                  // 3D Tactile Squircle Orb (Reference-Matched Warm Orange Mic)
                   SizedBox(
                     width: orbSize,
                     height: orbSize + lipDepth,
@@ -370,13 +393,13 @@ class _YasserRecordingButtonState extends State<YasserRecordingButton>
                           child: DecoratedBox(
                             decoration: ShapeDecoration(
                               color: lip,
-                              shape: YasserShapes.squircle(30),
+                              shape: YasserShapes.squircle(radius),
                               shadows: [
                                 if (canInteract && !_isPressed)
                                   BoxShadow(
-                                    color: fill.withValues(alpha: 0.30),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 6),
+                                    color: fillBottom.withValues(alpha: 0.34),
+                                    blurRadius: 18 * scale,
+                                    offset: Offset(0, 7 * scale),
                                   ),
                               ],
                             ),
@@ -392,38 +415,67 @@ class _YasserRecordingButtonState extends State<YasserRecordingButton>
                           height: orbSize,
                           child: DecoratedBox(
                             decoration: ShapeDecoration(
-                              color: fill,
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [fillTop, fillBottom],
+                              ),
                               shape: YasserShapes.squircle(
-                                30,
+                                radius,
                                 side: BorderSide(
-                                  color: Colors.white.withValues(alpha: 0.32),
+                                  color: Colors.white.withValues(alpha: 0.36),
                                   width: 2.0,
                                 ),
                               ),
                             ),
-                            child: Center(
-                              child:
-                                  widget.state == RecordingOrbState.processing
-                                  ? const SizedBox(
-                                      width: 34,
-                                      height: 34,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 3.2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                              Colors.white,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // Subtle upper glossy rim sheen for tactile depth
+                                if (widget.state != RecordingOrbState.disabled)
+                                  Positioned(
+                                    top: orbSize * 0.08,
+                                    left: orbSize * 0.18,
+                                    right: orbSize * 0.18,
+                                    height: orbSize * 0.16,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(99),
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Colors.white.withValues(
+                                              alpha: 0.28,
                                             ),
+                                            Colors.white.withValues(alpha: 0.0),
+                                          ],
+                                        ),
                                       ),
-                                    )
-                                  : Icon(
-                                      icon,
-                                      size: 42,
-                                      color:
-                                          widget.state ==
-                                              RecordingOrbState.disabled
-                                          ? AppColors.disabledText
-                                          : Colors.white,
                                     ),
+                                  ),
+                                widget.state == RecordingOrbState.processing
+                                    ? SizedBox(
+                                        width: iconSize * 0.78,
+                                        height: iconSize * 0.78,
+                                        child: const CircularProgressIndicator(
+                                          strokeWidth: 3.0,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                Colors.white,
+                                              ),
+                                        ),
+                                      )
+                                    : Icon(
+                                        icon,
+                                        size: iconSize,
+                                        color:
+                                            widget.state ==
+                                                RecordingOrbState.disabled
+                                            ? AppColors.disabledText
+                                            : Colors.white,
+                                      ),
+                              ],
                             ),
                           ),
                         ),
@@ -435,21 +487,23 @@ class _YasserRecordingButtonState extends State<YasserRecordingButton>
             ),
           ),
         ),
-        SizedBox(height: 8.h),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: Text(
-            widget.statusLabel,
-            key: ValueKey(widget.statusLabel),
-            textAlign: TextAlign.center,
-            style: AppTextStyles.labelLarge.copyWith(
-              color: widget.state == RecordingOrbState.recording
-                  ? AppColors.accentCoralDark
-                  : AppColors.textPrimary,
-              fontWeight: FontWeight.w800,
+        if (widget.showStatusLabel) ...[
+          SizedBox(height: 8.h),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: Text(
+              widget.statusLabel,
+              key: ValueKey(widget.statusLabel),
+              textAlign: TextAlign.center,
+              style: AppTextStyles.labelLarge.copyWith(
+                color: widget.state == RecordingOrbState.recording
+                    ? AppColors.accentCoralDark
+                    : AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

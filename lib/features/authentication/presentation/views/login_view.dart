@@ -138,7 +138,7 @@ class _LoginViewState extends State<LoginView> {
     if (_selectedPortalRole == UserRole.specialist) {
       return 'أهلاً بك في بوابة أخصائي التخاطب';
     }
-    return 'وحشتني يا بطل! يلا نسجّل دخولنا';
+    return 'أهلاً بيك من تاني! يلا نسجّل دخولنا سوا';
   }
 
   @override

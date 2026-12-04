@@ -49,6 +49,7 @@ import '../../features/specialist/presentation/views/admin_specialist_review_vie
 import '../../features/specialist/presentation/views/case_detail_view.dart';
 import '../../features/specialist/presentation/views/specialist_application_view.dart';
 import '../../features/specialist/presentation/views/specialist_dashboard_view.dart';
+import '../../features/about/presentation/views/about_scale_view.dart';
 import '../../features/splash/presentation/views/splash_view.dart';
 import '../../features/world/data/models/world_models.dart';
 import '../../features/world/presentation/cubits/child_world_cubit.dart';
@@ -83,6 +84,15 @@ abstract final class AppRouter {
         pageBuilder: (context, state) => YasserPageTransitions.warmPortal(
           key: state.pageKey,
           child: const OnboardingView(),
+        ),
+      ),
+
+      GoRoute(
+        path: AppRoutes.about,
+        name: 'about',
+        pageBuilder: (context, state) => YasserPageTransitions.warmPortal(
+          key: state.pageKey,
+          child: const AboutScaleView(),
         ),
       ),
 

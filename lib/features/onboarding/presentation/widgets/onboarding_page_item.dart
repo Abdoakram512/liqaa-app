@@ -31,6 +31,71 @@ class OnboardingPageItem extends StatefulWidget {
 
 class _OnboardingPageItemState extends State<OnboardingPageItem> {
   bool _interacted = false;
+  bool _narratedOnce = false;
+
+  (String scriptId, String arabicText) get _narrationSpec {
+    return switch (widget.item.environment) {
+      OnboardingEnvironment.welcomeSound => (
+        'onboarding_paps_welcome',
+        'أهلاً بيكم! أنا ياسر، ومعاكم النهارده في مقياس الوعي الصوتي المصور، من إعداد الأستاذ الدكتور عادل عبدالله محمد.',
+      ),
+      OnboardingEnvironment.soundPuzzle => (
+        'onboarding_paps_explore',
+        'هنتعرف سوا على الأصوات والكلمات بصور جميلة وألعاب لطيفة، ومن غير أي توتر أو ضغط!',
+      ),
+      OnboardingEnvironment.celebrationLaunch => (
+        'onboarding_paps_ready',
+        'جاهزين نبدأ رحلتنا الجميلة؟ يلا بينا نكتشف عالم الأصوات سوا بكل حب وتشجيع!',
+      ),
+    };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isActive) {
+      _scheduleChapterNarration();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OnboardingPageItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _narratedOnce = false;
+      _scheduleChapterNarration();
+    } else if (oldWidget.isActive && !widget.isActive) {
+      if (sl.isRegistered<YasserAudioCoordinator>()) {
+        sl<YasserAudioCoordinator>().stopVoice();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.isActive && sl.isRegistered<YasserAudioCoordinator>()) {
+      sl<YasserAudioCoordinator>().stopVoice();
+    }
+    super.dispose();
+  }
+
+  void _scheduleChapterNarration() {
+    if (_narratedOnce || !sl.isRegistered<YasserAudioCoordinator>()) return;
+    _narratedOnce = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.isActive) return;
+      _playChapterNarration();
+    });
+  }
+
+  Future<void> _playChapterNarration() async {
+    if (!sl.isRegistered<YasserAudioCoordinator>()) return;
+    final (scriptId, arabicText) = _narrationSpec;
+    await sl<YasserAudioCoordinator>().playLineOrFallback(
+      scriptId: scriptId,
+      arabicText: arabicText,
+    );
+  }
 
   Future<void> _triggerMiniDemo() async {
     setState(() => _interacted = !_interacted);
@@ -43,11 +108,7 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
         assetPath: 'assets/pronunciation/prompts/kora.wav',
       );
     } else {
-      await coord.playSfx(
-        widget.item.environment == OnboardingEnvironment.celebrationLaunch
-            ? YasserSfx.starReward
-            : YasserSfx.buttonTap,
-      );
+      await _playChapterNarration();
     }
   }
 
@@ -140,32 +201,34 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
                                 ),
                               ),
                               SizedBox(height: 10.h),
-                              Text(
-                                    item.titleKey.tr(),
-                                    textAlign: TextAlign.center,
-                                    style: AppTextStyles.headlineLarge.copyWith(
-                                      color: AppColors.textPrimary,
-                                      fontSize: 21.sp,
-                                    ),
-                                  )
-                                  .animate(
-                                    key: ValueKey('title_${item.id}'),
-                                    target: reduced ? 0 : 1,
-                                  )
-                                  .fadeIn(duration: 340.ms),
+                              () {
+                                final titleWidget = Text(
+                                  item.titleKey.tr(),
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.headlineLarge.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 21.sp,
+                                  ),
+                                );
+                                if (reduced) return titleWidget;
+                                return titleWidget
+                                    .animate(key: ValueKey('title_${item.id}'))
+                                    .fadeIn(duration: 280.ms);
+                              }(),
                               SizedBox(height: 8.h),
-                              Text(
-                                    item.subtitleKey.tr(),
-                                    textAlign: TextAlign.center,
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  )
-                                  .animate(
-                                    key: ValueKey('desc_${item.id}'),
-                                    target: reduced ? 0 : 1,
-                                  )
-                                  .fadeIn(delay: 90.ms, duration: 360.ms),
+                              () {
+                                final descWidget = Text(
+                                  item.subtitleKey.tr(),
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                );
+                                if (reduced) return descWidget;
+                                return descWidget
+                                    .animate(key: ValueKey('desc_${item.id}'))
+                                    .fadeIn(delay: 70.ms, duration: 300.ms);
+                              }(),
                               SizedBox(height: 10.h),
                               ActionChip(
                                 avatar: IllustratedVocabularyWidget(
@@ -185,13 +248,17 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
                                       ? (item.environment ==
                                                 OnboardingEnvironment
                                                     .soundPuzzle
-                                            ? 'سمعت "كورة"! برافو عليك'
-                                            : 'أحسنت! جاهزين للمغامرة!')
+                                            ? 'سمعت "كورة"! صوت جميل'
+                                            : 'أهلاً بيك معنا في الرحلة!')
                                       : (item.environment ==
                                                 OnboardingEnvironment
                                                     .soundPuzzle
                                             ? 'جرّب تلمس: اسمع كلمة كورة'
-                                            : 'اضغط للترحيب مع ياسر'),
+                                            : (item.environment ==
+                                                      OnboardingEnvironment
+                                                          .celebrationLaunch
+                                                  ? 'اسمع تشجيع ياسر للبداية'
+                                                  : 'اسمع ترحيب ياسر بالمقياس')),
                                 ),
                                 backgroundColor: item.badgeBackgroundColor,
                                 onPressed: _triggerMiniDemo,

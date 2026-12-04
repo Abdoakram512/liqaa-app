@@ -9,6 +9,7 @@ String? authRedirect(Uri uri, UserModel? user) {
   const public = {
     AppRoutes.splash,
     AppRoutes.onboarding,
+    AppRoutes.about,
     AppRoutes.auth,
     AppRoutes.login,
     AppRoutes.register,

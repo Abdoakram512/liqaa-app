@@ -3,11 +3,11 @@
 <plist version="1.0">
 	<dict>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>تطبيق لقاء يحتاج إلى إذن استخدام الميكروفون لتمكين الطفل من التحدث وتدريب النطق مع ياسر.</string>
+		<string>تطبيق مقياس الوعي الصوتي المصوّر يحتاج إلى إذن استخدام الميكروفون لتمكين الطفل من التحدث وتدريب النطق مع ياسر.</string>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Liqaa App</string>
+		<string>مقياس الوعي الصوتي المصوّر</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>liqaa_app</string>
+		<string>PAPS-II</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>

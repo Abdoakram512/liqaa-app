@@ -72,7 +72,7 @@ class AuthCubit extends Cubit<AuthState> {
       emit(
         AuthSuccess(
           user: result.data!,
-          message: 'أهلاً بك في عائلة لقاء يا ${result.data!.name}!',
+          message: 'أهلاً بك في مقياس الوعي الصوتي المصوّر يا ${result.data!.name}!',
         ),
       );
     } else {

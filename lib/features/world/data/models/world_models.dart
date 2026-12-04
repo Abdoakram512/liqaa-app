@@ -302,7 +302,7 @@ class ChildProfile extends Equatable {
 
   const ChildProfile({
     required this.id,
-    this.displayName = 'بطل لقاء',
+    this.displayName = 'بطل الأصوات',
     this.avatarId = 'star_explorer',
     this.favoriteColorId = 'sunny_orange',
     this.favoriteAnimalId = 'animal_bunny',
@@ -350,7 +350,7 @@ class ChildProfile extends Equatable {
     final now = DateTime.now();
     return ChildProfile(
       id: json['id'] as String? ?? 'profile_default',
-      displayName: json['display_name'] as String? ?? 'بطل لقاء',
+      displayName: _migrateDisplayName(json['display_name'] as String?),
       avatarId: json['avatar_id'] as String? ?? 'star_explorer',
       favoriteColorId: json['favorite_color_id'] as String? ?? 'sunny_orange',
       favoriteAnimalId: json['favorite_animal_id'] as String? ?? 'animal_bunny',
@@ -625,4 +625,11 @@ class ChildWorldState extends Equatable {
     unseenCollectibleIds,
     lastSessionAt,
   ];
+}
+
+/// Normalises display names saved by earlier app versions (old brand name).
+String _migrateDisplayName(String? raw) {
+  final value = raw?.trim() ?? '';
+  if (value.isEmpty || value == 'بطل لقاء') return 'بطل الأصوات';
+  return value;
 }

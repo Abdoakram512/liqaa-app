@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../audio/yasser_encouragement_pool.dart';
 import 'models/phoneme_token.dart';
 import 'models/pronunciation_assessment.dart';
 import 'models/vocabulary_word.dart';
@@ -69,7 +70,7 @@ class PronunciationEvaluator {
           alignments: const [],
           recognizedPhonemes: const [],
           yasserFeedbackMessage:
-              'سمعت صوتك يا بطل، بس الكلمة ما كانتش واضحة. يلا نجرب نقولها بالراحة!',
+              'سمعت صوتك، بس الكلمة ما كانتش واضحة كفاية. تعالَ نجرب نقولها بالراحة!',
           yasserPose: 'thinking',
           latencyMs: latencyMs,
           passed: false,
@@ -99,7 +100,8 @@ class PronunciationEvaluator {
           );
         }).toList(),
         recognizedPhonemes: const [],
-        yasserFeedbackMessage: 'مش سامع صوتك يا بطل! علّي صوتك ويلا نجرب تاني.',
+        yasserFeedbackMessage:
+            'مش سامع صوتك كويس! علّي صوتك شوية ويلا نجرب تاني.',
         yasserPose: 'thinking',
         latencyMs: latencyMs,
         passed: false,
@@ -139,7 +141,7 @@ class PronunciationEvaluator {
         alignments: const [],
         recognizedPhonemes: recognizedTokens,
         yasserFeedbackMessage:
-            'الصوت مش واضح كفاية يا بطل.. قرّب من المايك وقول الكلمة بوضوح!',
+            'الصوت مش واضح كفاية.. قرّب شوية من المايك وقول الكلمة براحتك!',
         yasserPose: 'thinking',
         latencyMs: latencyMs,
         passed: false,
@@ -248,7 +250,7 @@ class PronunciationEvaluator {
         alignments: alignments,
         recognizedPhonemes: recognizedTokens,
         yasserFeedbackMessage:
-            'سمعت كلمة تانية يا بطل.. يلا نقول مع ياسر: ${word.wordArabic}!',
+            'سمعت كلمة تانية المرة دي.. تعالَ نقول سوا: ${word.wordArabic}!',
         yasserPose: 'thinking',
         latencyMs: latencyMs,
         passed: false,
@@ -297,8 +299,9 @@ class PronunciationEvaluator {
 
     if (isPassed) {
       errorType = AssessmentErrorType.correct;
-      feedback =
-          'ممتاز يا بطل! نطقت كلمة "${word.wordArabic}" صحيحة وواضحة جداً!';
+      feedback = YasserEncouragementPool.instance.nextWordPraise(
+        word.wordArabic,
+      );
       pose = 'celebrating';
     } else if (substitutions > 0) {
       errorType = AssessmentErrorType.substitution;
@@ -321,7 +324,7 @@ class PronunciationEvaluator {
     } else {
       errorType = AssessmentErrorType.distortion;
       clinicalName = 'عدم وضوح كافي (Acoustic Distortion)';
-      feedback = 'وضّح صوتك شوية يا بطل! ${word.yasserTip}';
+      feedback = 'قريب جداً! وضّح صوتك شوية: ${word.yasserTip}';
       pose = 'thinking';
     }
 

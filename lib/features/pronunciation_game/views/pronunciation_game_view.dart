@@ -189,6 +189,9 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
                                     isPlayingAudioPrompt:
                                         state.isPlayingAudioPrompt,
                                     promptViseme: state.promptViseme,
+                                    onCharacterTap: () => context
+                                        .read<PronunciationGameCubit>()
+                                        .reactToCharacterTap(),
                                   ),
 
                                   SizedBox(height: 12.h),
@@ -654,7 +657,7 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
             AppColors.success,
             Icons.celebration_rounded,
             AppColors.successDark,
-            'نطق ممتاز يا بطل!',
+            'يا سلام! نطق واضح وجميل!',
           )
         : isSilence
         ? (
@@ -829,7 +832,7 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
                 ),
                 SizedBox(height: 12.h),
                 Text(
-                  'أحسنت يا بطل الأصوات!',
+                  'أحسنت! شغلك رائع النهاردة!',
                   textAlign: TextAlign.center,
                   style: AppTextStyles.displaySmall.copyWith(
                     color: AppColors.primaryDeep,

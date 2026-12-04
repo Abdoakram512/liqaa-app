@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppConstants {
-  static const String appName = 'LIQAA';
-  static const String appArabicName = 'لِقَاء';
+  static const String appName = 'مقياس الوعي الصوتي المصوّر';
+  static const String appArabicName = 'مقياس الوعي الصوتي المصوّر';
 
   // Locales
   static const Locale arabicLocale = Locale('ar');
@@ -10,7 +10,7 @@ abstract final class AppConstants {
   static const List<Locale> supportedLocales = [arabicLocale, englishLocale];
 
   // Animation Durations
-  static const Duration splashDelay = Duration(milliseconds: 2200);
+  static const Duration splashDelay = Duration(milliseconds: 3400);
   static const Duration defaultAnimationDuration = Duration(milliseconds: 350);
   static const Duration pageTransitionDuration = Duration(milliseconds: 400);
 

@@ -141,7 +141,7 @@ class _ListenAndChooseGameViewState extends State<ListenAndChooseGameView> {
       yasserMessage: !_answered
           ? 'فين صورة "${target.wordArabic}"؟ اسمع واختار!'
           : (isRight
-                ? 'شاطر يا بطل! لقيت "${target.wordArabic}"!'
+                ? 'يا سلام عليك! لقيت "${target.wordArabic}" بسرعة!'
                 : 'قريبة! الصورة الصح هي "${target.wordArabic}".'),
       onReplayInstruction: _playPrompt,
       completed: _completed,

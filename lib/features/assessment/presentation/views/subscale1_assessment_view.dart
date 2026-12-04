@@ -4,7 +4,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/dependency_injection/service_locator.dart';
+import '../../../../core/animation/yasser/yasser_animation_state.dart';
 import '../../../../core/audio/yasser_audio_coordinator.dart';
+import '../../../../core/audio/yasser_encouragement_pool.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -12,6 +14,9 @@ import '../../../../core/theme/yasser_design_tokens.dart';
 import '../../../../core/widgets/phonological_background.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/secondary_button.dart';
+import '../../../../core/widgets/yasser_buttons.dart';
+import '../../../../core/widgets/yasser_character.dart';
+import '../../../../core/widgets/yasser_speech_bubble.dart';
 import '../../../../core/widgets/yasser_surface_card.dart';
 import '../../../specialist/data/models/specialist_models.dart';
 import '../../data/subscale1_catalog.dart';
@@ -403,6 +408,27 @@ class _Subscale1AssessmentViewState extends State<Subscale1AssessmentView>
     );
   }
 
+  (String, String) _stageIntroCueFor(Subscale1DimensionId dim) {
+    return switch (dim) {
+      Subscale1DimensionId.attentionToWords => (
+        's1_intro_friendly',
+        'ركز معايا، هنبص على صور جميلة ونسمع صوت كل صورة سوا.',
+      ),
+      Subscale1DimensionId.soundDiscrimination => (
+        's1_stage_b_intro',
+        'في اللعبة دي هنختار صورتين مع بعض، ركز مع الأخصائي كويس!',
+      ),
+      Subscale1DimensionId.soundRecall => (
+        's1_stage_c_intro',
+        'دلوقتي هنسمع الصوت كويس ونختار الصورة الصح سوا!',
+      ),
+      Subscale1DimensionId.figureGround => (
+        's1_stage_d_intro',
+        'وصلنا لآخر مرحلة! اسمع الصوت المطلوب وركز فيه كويس!',
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<Subscale1Cubit, Subscale1State>(
@@ -412,12 +438,11 @@ class _Subscale1AssessmentViewState extends State<Subscale1AssessmentView>
       listener: (context, state) {
         if (!sl.isRegistered<YasserAudioCoordinator>()) return;
         final coordinator = sl<YasserAudioCoordinator>();
-        if (state.phase == Subscale1Phase.stageIntro &&
-            state.activeDimension == Subscale1DimensionId.attentionToWords) {
+        if (state.phase == Subscale1Phase.stageIntro) {
+          final (scriptId, textAr) = _stageIntroCueFor(state.activeDimension);
           coordinator.playLineOrFallback(
-            scriptId: 's1_intro_friendly',
-            arabicText:
-                'ركز معايا يا بطل، هنبص على صور جميلة ونسمع صوت كل صورة سوا.',
+            scriptId: scriptId,
+            arabicText: textAr,
           );
         } else if (state.phase == Subscale1Phase.scored &&
             state.scoredIndex == 0) {
@@ -426,12 +451,18 @@ class _Subscale1AssessmentViewState extends State<Subscale1AssessmentView>
             arabicText:
                 'شاطر جدًا في التدريب! دلوقتي جاهز نكمل بقية الصور بنفس الحماس؟',
           );
+        } else if (state.phase == Subscale1Phase.stageResult) {
+          coordinator.playLineOrFallback(
+            scriptId: 's1_stage_complete_praise',
+            arabicText:
+                'يا سلام عليك! خلصت المرحلة دي بنجاح، جاهز للمرحلة الجاية؟',
+          );
         } else if (state.phase == Subscale1Phase.summary &&
             state.summary.isComplete) {
           coordinator.playLineOrFallback(
             scriptId: 's1_completion_praise',
             arabicText:
-                'برافو عليك يا بطل! خلصت رحلتنا النهاردة بنشاط وتركيز هايل.',
+                'إيه الشطارة دي كلها! خلصت رحلتنا النهاردة بنشاط وتركيز هايل.',
           );
         }
       },
@@ -503,16 +534,12 @@ class _Subscale1AssessmentViewState extends State<Subscale1AssessmentView>
                           playbackState: _playbackState,
                           playbackError: _playbackError,
                           onPlayCue: () {
-                            final isFirst =
-                                state.activeDimension ==
-                                Subscale1DimensionId.attentionToWords;
+                            final (scriptId, textAr) = _stageIntroCueFor(
+                              state.activeDimension,
+                            );
                             _playNonScoredInstruction(
-                              scriptId: isFirst
-                                  ? 's1_intro_friendly'
-                                  : 'map_welcome_word_awareness',
-                              fallbackAr: isFirst
-                                  ? 'ركز معايا يا بطل، هنبص على صور جميلة سوا.'
-                                  : 'هيا نبدأ مرحلة جديدة في عالم ياسر!',
+                              scriptId: scriptId,
+                              fallbackAr: textAr,
                             );
                           },
                           onStopCue: _stopInstructionAudio,
@@ -1156,6 +1183,12 @@ class _InteractiveStageTaskStep extends StatelessWidget {
                     onSelectChoice: cubit.setSelectedChoice,
                   ),
                 ),
+                SizedBox(height: 10.h),
+                _YasserAssessmentCompanionRow(
+                  item: item,
+                  state: state,
+                  response: response,
+                ),
               ],
             ),
           ),
@@ -1184,6 +1217,163 @@ class _InteractiveStageTaskStep extends StatelessWidget {
       case Subscale1InteractionKind.figureGroundIsolation:
         return 'عيّن الصوت المطلوب وعزله عن باقي أصوات الكلمة';
     }
+  }
+}
+
+/// Interactive, strictly spoiler-free Yasser companion strip inspired by the
+/// core pronunciation stage — keeps Yasser expressive alongside the task card
+/// without ever revealing answer words in Stage A/B or scored items.
+class _YasserAssessmentCompanionRow extends StatefulWidget {
+  final Subscale1ItemSpec item;
+  final Subscale1State state;
+  final SubscaleItemResponse? response;
+
+  const _YasserAssessmentCompanionRow({
+    required this.item,
+    required this.state,
+    required this.response,
+  });
+
+  @override
+  State<_YasserAssessmentCompanionRow> createState() =>
+      _YasserAssessmentCompanionRowState();
+}
+
+class _YasserAssessmentCompanionRowState
+    extends State<_YasserAssessmentCompanionRow> {
+  String? _tapOverrideLine;
+  YasserAnimationState? _tapOverridePose;
+
+  @override
+  void didUpdateWidget(covariant _YasserAssessmentCompanionRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.itemId != widget.item.itemId ||
+        widget.state.isRecordingAudio != oldWidget.state.isRecordingAudio ||
+        widget.response?.examinerScore != oldWidget.response?.examinerScore) {
+      _tapOverrideLine = null;
+      _tapOverridePose = null;
+    }
+  }
+
+  void _handleTapYasser() {
+    if (widget.state.isRecordingAudio || widget.state.isObservingAudio) return;
+    final reaction = YasserEncouragementPool.instance.nextTapReaction();
+    setState(() {
+      _tapOverrideLine = reaction.arabicText;
+      _tapOverridePose = reaction.pose;
+    });
+    if (sl.isRegistered<YasserAudioCoordinator>()) {
+      sl<YasserAudioCoordinator>().playLineOrFallback(
+        scriptId: reaction.scriptId,
+        arabicText: reaction.arabicText,
+      );
+    }
+  }
+
+  YasserAnimationState get _pose {
+    if (widget.state.isRecordingAudio) return YasserAnimationState.listening;
+    if (widget.state.isObservingAudio) return YasserAnimationState.thinking;
+    if (_tapOverridePose != null) return _tapOverridePose!;
+    if (widget.response?.examinerScore == 1 &&
+        widget.response?.isTechnicalRetry != true) {
+      return YasserAnimationState.celebrating;
+    }
+    return YasserAnimationState.encouraging;
+  }
+
+  String get _spoilerFreeLine {
+    if (widget.state.isRecordingAudio) {
+      return 'أنا سامعك كويس.. اتكلم براحتك وبصوت واضح!';
+    }
+    if (widget.state.isObservingAudio) {
+      return 'ثانية واحدة.. بنسمع صوتك الجميل!';
+    }
+    if (_tapOverrideLine != null) {
+      return _tapOverrideLine!;
+    }
+    if (widget.response?.examinerScore == 1 &&
+        widget.response?.isTechnicalRetry != true) {
+      const praiseVariants = [
+        'يا سلام عليك! كمّل بنفس التركيز الجميل!',
+        'إيه الشطارة دي! شغلك رائع ومرتب!',
+        'هايل جداً! مبسوط بتركيزك النهاردة!',
+        'الله ينوّر عليك! خطوة جميلة قوي!',
+      ];
+      return praiseVariants[widget.item.itemId.hashCode.abs() %
+          praiseVariants.length];
+    }
+    if (widget.item.isTraining) {
+      return 'أهلاً بيك! بص على الصورة كويس وقولي شايف إيه!';
+    }
+    return switch (widget.item.dimension) {
+      Subscale1DimensionId.attentionToWords =>
+        'بص على الصورة كويس.. وقولي دي صورة إيه!',
+      Subscale1DimensionId.soundDiscrimination =>
+        'ركّز كويس! اختار الصورتين اللي طلبهم الفاحص سوا!',
+      Subscale1DimensionId.soundRecall =>
+        'اسمع الصوت كويس عشان تختار الصورة الصح!',
+      Subscale1DimensionId.figureGround =>
+        'ركّز في الصوت المطلوب واسمع الفاحص بهدوء!',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = widget.state.isRecordingAudio
+        ? AppColors.accentCoral
+        : (widget.response?.examinerScore == 1 &&
+                  widget.response?.isTechnicalRetry != true
+              ? AppColors.success
+              : AppColors.primary);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        YasserCharacter(
+          state: _pose,
+          width: 72.w.clamp(62.0, 82.0),
+          height: 98.h.clamp(84.0, 112.0),
+          enableTapReaction: !widget.state.isRecordingAudio,
+          onTap: _handleTapYasser,
+          showShadow: true,
+        ),
+        SizedBox(width: 8.w),
+        Expanded(
+          child: YasserSpeechBubble(
+            tailDirection: SpeechBubbleTailDirection.start,
+            borderColor: accent.withValues(alpha: 0.35),
+            lipColor: accent.withValues(alpha: 0.25),
+            padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 10.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'ياسر',
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: AppColors.primaryDeep,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    _spoilerFreeLine,
+                    key: ValueKey(_spoilerFreeLine),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1587,50 +1777,97 @@ class _ExaminerControlDock extends StatelessWidget {
 
           if (supportsMic) ...[
             SizedBox(height: 8.h),
-            if (state.isRecordingAudio)
-              Row(
-                children: [
-                  Expanded(
-                    child: PrimaryButton(
-                      height: 42,
-                      label: 'إيقاف وتحليل الصوت',
-                      icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                      onPressed: cubit.stopInteractiveRecordingAndAnalyze,
-                    ),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+              decoration: ShapeDecoration(
+                color: state.isRecordingAudio
+                    ? AppColors.accentCoralSoft.withValues(alpha: 0.55)
+                    : AppColors.background,
+                shape: YasserShapes.squircle(
+                  16,
+                  side: BorderSide(
+                    color: state.isRecordingAudio
+                        ? AppColors.accentCoral.withValues(alpha: 0.45)
+                        : AppColors.primary.withValues(alpha: 0.28),
                   ),
-                  SizedBox(width: 8.w),
-                  OutlinedButton(
-                    onPressed: cubit.cancelInteractiveRecordingIfActive,
-                    child: const Text('إلغاء'),
-                  ),
-                ],
-              )
-            else
-              Row(
+                ),
+              ),
+              child: Row(
                 children: [
+                  YasserRecordingButton(
+                    size: 48,
+                    showStatusLabel: false,
+                    state: state.isRecordingAudio
+                        ? RecordingOrbState.recording
+                        : (state.isObservingAudio
+                              ? RecordingOrbState.processing
+                              : RecordingOrbState.idle),
+                    statusLabel: state.isRecordingAudio
+                        ? 'إيقاف وتحليل الصوت'
+                        : (state.isObservingAudio
+                              ? 'جارٍ التحليل الصوتي...'
+                              : (cubit.supportsInteractiveRecording
+                                    ? 'بدء تسجيل صوتي استئناسي'
+                                    : 'رصد صوتي أعمى (استئناسي فقط)')),
+                    onTap: state.isObservingAudio
+                        ? null
+                        : (state.isRecordingAudio
+                              ? cubit.stopInteractiveRecordingAndAnalyze
+                              : cubit.runBlindAcousticObservation),
+                  ),
+                  SizedBox(width: 10.w),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: state.isObservingAudio
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: state.isObservingAudio
                           ? null
-                          : cubit.runBlindAcousticObservation,
-                      icon: state.isObservingAudio
-                          ? const SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.mic_none_rounded, size: 18),
-                      label: Text(
-                        state.isObservingAudio
-                            ? 'جارٍ التحليل الصوتي...'
-                            : (cubit.supportsInteractiveRecording
-                                  ? 'بدء تسجيل صوتي استئناسي'
-                                  : 'رصد صوتي أعمى (استئناسي فقط)'),
+                          : (state.isRecordingAudio
+                                ? cubit.stopInteractiveRecordingAndAnalyze
+                                : cubit.runBlindAcousticObservation),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              state.isRecordingAudio
+                                  ? 'إيقاف وتحليل الصوت'
+                                  : (state.isObservingAudio
+                                        ? 'جارٍ التحليل الصوتي...'
+                                        : (cubit.supportsInteractiveRecording
+                                              ? 'بدء تسجيل صوتي استئناسي'
+                                              : 'رصد صوتي أعمى (استئناسي فقط)')),
+                              style: AppTextStyles.labelLarge.copyWith(
+                                color: state.isRecordingAudio
+                                    ? AppColors.accentCoralDark
+                                    : AppColors.textPrimary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              state.isRecordingAudio
+                                  ? 'اضغط على زر الإيقاف فور انتهاء نطق الطفل'
+                                  : 'اضغط على المايك للرصد الصوتي الاسترشادي',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
+                  if (state.isRecordingAudio) ...[
+                    SizedBox(width: 6.w),
+                    OutlinedButton(
+                      onPressed: cubit.cancelInteractiveRecordingIfActive,
+                      child: const Text('إلغاء'),
+                    ),
+                  ],
                 ],
               ),
+            ),
             if ((response?.acousticSummary ?? '').isNotEmpty) ...[
               SizedBox(height: 4.h),
               Text(
