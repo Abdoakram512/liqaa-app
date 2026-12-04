@@ -292,8 +292,8 @@ void main() {
         final scripts = (decoded['scripts'] as List<dynamic>)
             .cast<Map<String, dynamic>>();
 
-        expect(scripts.length, 172);
-        expect(YasserPrompt.bundledScriptDurationsMs.length, 172);
+        expect(scripts.length, 218);
+        expect(YasserPrompt.bundledScriptDurationsMs.length, 218);
 
         for (final entry in scripts) {
           final id = entry['id'] as String;

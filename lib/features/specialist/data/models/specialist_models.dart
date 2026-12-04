@@ -77,6 +77,10 @@ class SubscaleItemResponse extends Equatable {
   final bool isTechnicalRetry;
   final String? notes;
   final DateTime updatedAt;
+  final int? aiEvaluatedScore;
+  final double? aiConfidence;
+  final String? aiRationaleAr;
+  final bool specialistOverridden;
 
   const SubscaleItemResponse({
     required this.itemId,
@@ -88,6 +92,10 @@ class SubscaleItemResponse extends Equatable {
     this.isTechnicalRetry = false,
     this.notes,
     required this.updatedAt,
+    this.aiEvaluatedScore,
+    this.aiConfidence,
+    this.aiRationaleAr,
+    this.specialistOverridden = false,
   });
 
   bool get isConfirmedScored =>
@@ -105,6 +113,10 @@ class SubscaleItemResponse extends Equatable {
     'is_technical_retry': isTechnicalRetry,
     'notes': notes,
     'updated_at': updatedAt.toIso8601String(),
+    if (aiEvaluatedScore != null) 'ai_evaluated_score': aiEvaluatedScore,
+    if (aiConfidence != null) 'ai_confidence': aiConfidence,
+    if (aiRationaleAr != null) 'ai_rationale_ar': aiRationaleAr,
+    if (specialistOverridden) 'specialist_overridden': specialistOverridden,
   };
 
   factory SubscaleItemResponse.fromJson(Map<String, dynamic> json) {
@@ -118,6 +130,10 @@ class SubscaleItemResponse extends Equatable {
       isTechnicalRetry: json['is_technical_retry'] as bool? ?? false,
       notes: json['notes'] as String?,
       updatedAt: _parseDateTime(json['updated_at']),
+      aiEvaluatedScore: (json['ai_evaluated_score'] as num?)?.toInt(),
+      aiConfidence: (json['ai_confidence'] as num?)?.toDouble(),
+      aiRationaleAr: json['ai_rationale_ar'] as String?,
+      specialistOverridden: json['specialist_overridden'] as bool? ?? false,
     );
   }
 
@@ -132,6 +148,10 @@ class SubscaleItemResponse extends Equatable {
     isTechnicalRetry,
     notes,
     updatedAt,
+    aiEvaluatedScore,
+    aiConfidence,
+    aiRationaleAr,
+    specialistOverridden,
   ];
 }
 

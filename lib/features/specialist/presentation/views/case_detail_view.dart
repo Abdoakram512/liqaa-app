@@ -1001,11 +1001,11 @@ class _CaseDetailViewState extends State<CaseDetailView> {
                 ),
                 const Divider(color: AppColors.borderSoft, height: 14),
                 _detailRow(
-                  'اسم الفاحص',
+                  'اسم الأخصائي',
                   activeAssessment.examinerName ?? 'غير مسجل',
                 ),
                 _detailRow(
-                  'عنوان الفاحص',
+                  'عنوان الأخصائي',
                   activeAssessment.examinerAddress ?? 'غير مسجل',
                 ),
                 SizedBox(height: 12.h),

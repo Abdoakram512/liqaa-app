@@ -13,6 +13,7 @@ import '../../features/activities/presentation/views/mystery_sound_boxes_game_vi
 import '../../features/activities/presentation/views/repeat_after_yasser_game_view.dart';
 import '../../features/activities/presentation/views/sound_detective_game_view.dart';
 import '../../features/activities/presentation/widgets/activity_session_scaffold.dart';
+import '../../features/assessment/data/subscale1_ai_evaluator.dart';
 import '../../features/assessment/presentation/cubits/subscale1_cubit.dart';
 import '../../features/assessment/presentation/views/subscale1_assessment_view.dart';
 import '../../features/ai_lab/cubits/ai_lab_cubit.dart';
@@ -423,8 +424,9 @@ abstract final class AppRouter {
                             }
                           }
                         : null,
-                    recordingStopper: sl.isRegistered<PronunciationRepository>()
-                        ? (item) async {
+                    aiRecordingEvaluator:
+                        sl.isRegistered<PronunciationRepository>()
+                        ? (item, currentSelectedChoice) async {
                             final repo = sl<PronunciationRepository>();
                             final coordinator =
                                 sl.isRegistered<YasserAudioCoordinator>()
@@ -438,7 +440,11 @@ abstract final class AppRouter {
                               final obs = await repo.observeAcousticUtterance(
                                 rawAudioBytes: wavBytes,
                               );
-                              return obs.displaySummaryAr;
+                              return Subscale1AiEvaluator.evaluateAcousticObservation(
+                                item: item,
+                                observation: obs,
+                                currentSelectedChoice: currentSelectedChoice,
+                              );
                             } finally {
                               coordinator?.exitRecordingSession(
                                 playStopChime: false,

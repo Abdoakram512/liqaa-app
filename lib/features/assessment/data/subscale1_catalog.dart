@@ -322,7 +322,7 @@ abstract final class Subscale1Catalog {
       cardOptions: dimension2EightCards,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الفاحص.',
+          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الأخصائي.',
     ),
     Subscale1ItemSpec(
       itemId: 's1_d2_02',
@@ -340,7 +340,7 @@ abstract final class Subscale1Catalog {
       cardOptions: dimension2EightCards,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الفاحص.',
+          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الأخصائي.',
     ),
     Subscale1ItemSpec(
       itemId: 's1_d2_03',
@@ -358,7 +358,7 @@ abstract final class Subscale1Catalog {
       cardOptions: dimension2EightCards,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الفاحص.',
+          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الأخصائي.',
     ),
     Subscale1ItemSpec(
       itemId: 's1_d2_04',
@@ -376,7 +376,7 @@ abstract final class Subscale1Catalog {
       cardOptions: dimension2EightCards,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الفاحص.',
+          'لا يفرض المقياس مفتاح إجابة حصريًا؛ يُسجل الزوج المختار فعليًا وتقدير الأخصائي.',
     ),
 
     // Dimension 3 (4 items): /ك/ -> كأس، /ص/ -> قميص، /خ/ أو /ف/ في باخرة/سفينة، /ط/ -> بطة
@@ -389,7 +389,7 @@ abstract final class Subscale1Catalog {
       stimulusLabelAr: 'أين الصورة التي تبدأ بصوت /ك/؟',
       primaryAssetPath: 'assets/assessment/subscale1/d3_cup.png',
       examinerPromptAr:
-          'ينطق الفاحص الصوت /ك/ (وليس اسم الحرف) ويسأل الطفل: «أين الصورة التي تبدأ بصوت /ك/»؟',
+          'ينطق الأخصائي الصوت /ك/ (وليس اسم الحرف) ويسأل الطفل: «أين الصورة التي تبدأ بصوت /ك/»؟',
       childResponseInstructionAr:
           'يشير الطفل إلى الصورة التي تبدأ بصوت /ك/ (كأس).',
       interactionKind: Subscale1InteractionKind.fourCardSoundMatch,
@@ -406,7 +406,7 @@ abstract final class Subscale1Catalog {
       stimulusLabelAr: 'وأين الصورة التي تنتهي بصوت /ص/؟',
       primaryAssetPath: 'assets/assessment/subscale1/d3_shirt.png',
       examinerPromptAr:
-          'ينطق الفاحص الصوت /ص/ ويسأل الطفل: «وأين الصورة التي تنتهي بصوت /ص/»؟',
+          'ينطق الأخصائي الصوت /ص/ ويسأل الطفل: «وأين الصورة التي تنتهي بصوت /ص/»؟',
       childResponseInstructionAr:
           'يشير الطفل إلى الصورة التي تنتهي بصوت /ص/ (قميص).',
       interactionKind: Subscale1InteractionKind.fourCardSoundMatch,
@@ -443,7 +443,7 @@ abstract final class Subscale1Catalog {
       stimulusLabelAr: 'وأين الصورة التي فيها صوت /ط/؟',
       primaryAssetPath: 'assets/assessment/subscale1/d3_duck.png',
       examinerPromptAr:
-          'ينطق الفاحص الصوت /ط/ ويسأل الطفل: «وأين الصورة التي فيها صوت /ط/»؟',
+          'ينطق الأخصائي الصوت /ط/ ويسأل الطفل: «وأين الصورة التي فيها صوت /ط/»؟',
       childResponseInstructionAr:
           'يشير الطفل إلى الصورة التي فيها صوت /ط/ (بطة).',
       interactionKind: Subscale1InteractionKind.fourCardSoundMatch,
@@ -462,7 +462,7 @@ abstract final class Subscale1Catalog {
       stimulusLabelAr: 'مشط',
       primaryAssetPath: 'assets/assessment/subscale1/d4_comb.png',
       examinerPromptAr:
-          'حدد صورة «مشط» واطلب من الطفل أن يعيّن الصوت /م/ كشكل ويعزله عن باقي أصوات الكلمة كأرضية (ينطق الفاحص الصوت لا اسم الحرف).',
+          'حدد صورة «مشط» واطلب من الطفل أن يعيّن الصوت /م/ كشكل ويعزله عن باقي أصوات الكلمة كأرضية (ينطق الأخصائي الصوت لا اسم الحرف).',
       childResponseInstructionAr: 'يعين الطفل الصوت المطلوب معزولاً (/م/).',
       interactionKind: Subscale1InteractionKind.figureGroundIsolation,
       referenceTargetLabel: 'مشط',
@@ -470,7 +470,7 @@ abstract final class Subscale1Catalog {
       fixedProjectMapping: true,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'تعيين مشروع ثابت (/م/): الاستمارة لم تنص على صوت حصري واحد لهذا البند، والتثبيت المرجعي يتم بقرار الفاحص.',
+          'تعيين مشروع ثابت (/م/): الاستمارة لم تنص على صوت حصري واحد لهذا البند، والتثبيت المرجعي يتم بقرار الأخصائي.',
     ),
     Subscale1ItemSpec(
       itemId: 's1_d4_02',
@@ -506,7 +506,7 @@ abstract final class Subscale1Catalog {
       fixedProjectMapping: true,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'تعيين مشروع ثابت (/ب/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الفاحص.',
+          'تعيين مشروع ثابت (/ب/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الأخصائي.',
     ),
     Subscale1ItemSpec(
       itemId: 's1_d4_04',
@@ -525,7 +525,7 @@ abstract final class Subscale1Catalog {
       fixedProjectMapping: true,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'تعيين مشروع ثابت (/هـ/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الفاحص.',
+          'تعيين مشروع ثابت (/هـ/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الأخصائي.',
     ),
     Subscale1ItemSpec(
       itemId: 's1_d4_05',
@@ -544,7 +544,7 @@ abstract final class Subscale1Catalog {
       fixedProjectMapping: true,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'تعيين مشروع ثابت (/ف/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الفاحص.',
+          'تعيين مشروع ثابت (/ف/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الأخصائي.',
     ),
     Subscale1ItemSpec(
       itemId: 's1_d4_06',
@@ -563,7 +563,7 @@ abstract final class Subscale1Catalog {
       fixedProjectMapping: true,
       hasExclusivePrintedAnswer: false,
       sourceCaveatAr:
-          'تعيين مشروع ثابت (/ش/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الفاحص.',
+          'تعيين مشروع ثابت (/ش/): لم يرد مفتاح إجابة منشور لهذا البند، والاعتماد النهائي بيد الأخصائي.',
     ),
   ];
 

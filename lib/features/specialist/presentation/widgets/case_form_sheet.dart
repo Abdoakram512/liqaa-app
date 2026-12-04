@@ -460,7 +460,7 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                         ),
                         if (!isEdit)
                           ChoiceChip(
-                            label: const Text('2. القائم بالاستجابة والفاحص'),
+                            label: const Text('2. القائم بالاستجابة والأخصائي'),
                             selected: _activeSection == 1,
                             selectedColor: AppColors.primarySoft,
                             onSelected: (_) =>
@@ -612,7 +612,7 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                               'تسجيل بيانات التقييم الأولي مع الحفظ',
                             ),
                             subtitle: const Text(
-                              'يحفظ سجل تقييم مستقل مع العمر الزمني والقائم بالاستجابة والفاحص.',
+                              'يحفظ سجل تقييم مستقل مع العمر الزمني والقائم بالاستجابة والأخصائي.',
                             ),
                             value: _createInitialAssessment,
                             onChanged: (v) =>
@@ -686,14 +686,14 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                             SizedBox(height: 12.h),
                             YasserTextField(
                               controller: _examinerNameController,
-                              label: 'اسم الفاحص',
-                              hint: 'اسم الفاحص (قابل للتعديل)',
+                              label: 'اسم الأخصائي',
+                              hint: 'اسم الأخصائي (قابل للتعديل)',
                             ),
                             SizedBox(height: 12.h),
                             YasserTextField(
                               controller: _examinerAddressController,
-                              label: 'عنوان الفاحص',
-                              hint: 'عنوان أو مقر عمل الفاحص',
+                              label: 'عنوان الأخصائي',
+                              hint: 'عنوان أو مقر عمل الأخصائي',
                             ),
                           ],
                         ],

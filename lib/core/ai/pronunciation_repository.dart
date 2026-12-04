@@ -58,7 +58,7 @@ class BlindAcousticObservation {
       return 'ملاحظة تقنية: $errorMessage';
     }
     if (!speechDetected || recognizedIpaTokens.isEmpty) {
-      return 'لم يُرصد صوت كلامي واضح؛ التقييم المعتمد لقرار الفاحص.';
+      return 'لم يُرصد صوت كلامي واضح؛ يُرجى إعادة التسجيل أو مراجعة الأخصائي.';
     }
     final ipa = '/${recognizedIpaTokens.join(' ')}/';
     final sec = (speechDurationMs / 1000.0).toStringAsFixed(2);

@@ -420,12 +420,24 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
     );
   }
 
+  void _playIsolatedPhoneme(String arabicPhoneme) {
+    final scriptId = YasserPrompt.scriptIdForPhoneme(arabicPhoneme);
+    if (scriptId == null || !sl.isRegistered<YasserAudioCoordinator>()) return;
+    sl<YasserAudioCoordinator>().playLineOrFallback(
+      scriptId: scriptId,
+      arabicText: arabicPhoneme,
+    );
+  }
+
   Widget _buildWordCard(
     BuildContext context,
     PronunciationGameState state,
     VocabularyWord word,
   ) {
     final bool hasBundledPrompt = YasserPrompt.byWordId.containsKey(word.id);
+    final String? targetPhonemeScriptId = YasserPrompt.scriptIdForPhoneme(
+      word.targetPhoneme,
+    );
     final assessment = state.lastAssessment;
 
     return YasserSurfaceCard(
@@ -437,39 +449,51 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Target Phoneme Badge (Child-friendly Arabic without raw IPA clutter)
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: AppColors.primarySoft,
-                  shape: YasserShapes.squircle(
-                    12,
-                    side: BorderSide(
-                      color: AppColors.primary.withValues(alpha: 0.35),
-                    ),
-                  ),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 12.w,
-                    vertical: 5.h,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.graphic_eq_rounded,
-                        size: 16,
-                        color: AppColors.primaryDark,
-                      ),
-                      SizedBox(width: 5.w),
-                      Text(
-                        'صوت حرف (${word.targetPhoneme})',
-                        style: AppTextStyles.labelMedium.copyWith(
-                          color: AppColors.primaryDeep,
-                          fontWeight: FontWeight.w900,
+              // Target Phoneme Badge (Tappable to play isolated phoneme audio)
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap:
+                      (state.isBusyWithAudio || targetPhonemeScriptId == null)
+                      ? null
+                      : () => _playIsolatedPhoneme(word.targetPhoneme),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: AppColors.primarySoft,
+                      shape: YasserShapes.squircle(
+                        12,
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.35),
                         ),
                       ),
-                    ],
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12.w,
+                        vertical: 5.h,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            targetPhonemeScriptId != null
+                                ? Icons.volume_up_rounded
+                                : Icons.graphic_eq_rounded,
+                            size: 16,
+                            color: AppColors.primaryDark,
+                          ),
+                          SizedBox(width: 5.w),
+                          Text(
+                            'صوت حرف (${word.targetPhoneme})',
+                            style: AppTextStyles.labelMedium.copyWith(
+                              color: AppColors.primaryDeep,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -552,13 +576,20 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
                   isErrored = !isMatched && isTarget;
                 }
 
-                return PhoneticBreakdownPill(
-                  letter: ar,
-                  ipa: ph,
-                  isTarget: isTarget,
-                  isAccurate: isMatched && assessment?.passed == true,
-                  isError: isErrored,
-                  showIpa: state.activeCaseName != null,
+                final bool canPlayPhoneme =
+                    !state.isBusyWithAudio &&
+                    YasserPrompt.scriptIdForPhoneme(ar) != null;
+
+                return GestureDetector(
+                  onTap: canPlayPhoneme ? () => _playIsolatedPhoneme(ar) : null,
+                  child: PhoneticBreakdownPill(
+                    letter: ar,
+                    ipa: ph,
+                    isTarget: isTarget,
+                    isAccurate: isMatched && assessment?.passed == true,
+                    isError: isErrored,
+                    showIpa: state.activeCaseName != null,
+                  ),
                 );
               }),
             ),

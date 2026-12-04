@@ -137,9 +137,11 @@ void main() {
       expect(find.text('خيار'), findsNothing);
       expect(find.text('مرجع: خيار'), findsOneWidget);
 
-      // Run blind acoustic observation -> adds advisory summary WITHOUT scoring 0/1
-      await tester.ensureVisible(find.text('رصد صوتي أعمى (استئناسي فقط)'));
-      await tester.tap(find.text('رصد صوتي أعمى (استئناسي فقط)'));
+      // Voice recording control displays clean "تسجيل الصوت" label and Specialist dock
+      expect(find.text('لوحة الأخصائي (المراجعة والاعتماد)'), findsOneWidget);
+      expect(find.textContaining('الفاحص'), findsNothing);
+      await tester.ensureVisible(find.text('تسجيل الصوت'));
+      await tester.tap(find.text('تسجيل الصوت'));
       await tester.pumpAndSettle();
       expect(find.textContaining('IPA: /x i j aː r/'), findsOneWidget);
       expect(subscale1Cubit.state.summary.confirmedScoredCount, 0);

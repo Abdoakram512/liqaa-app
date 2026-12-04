@@ -527,14 +527,14 @@ class _AssessmentFormSheetState extends State<_AssessmentFormSheet> {
 
                     YasserTextField(
                       controller: _examinerNameController,
-                      label: 'اسم الفاحص',
-                      hint: 'اسم الفاحص القائم بالتقييم',
+                      label: 'اسم الأخصائي',
+                      hint: 'اسم الأخصائي القائم بالتقييم',
                     ),
                     SizedBox(height: 12.h),
                     YasserTextField(
                       controller: _examinerAddressController,
-                      label: 'عنوان الفاحص',
-                      hint: 'عنوان أو مقر عمل الفاحص',
+                      label: 'عنوان الأخصائي',
+                      hint: 'عنوان أو مقر عمل الأخصائي',
                     ),
                     SizedBox(height: 18.h),
 

@@ -18,6 +18,7 @@ import '../../../../core/widgets/yasser_buttons.dart';
 import '../../../../core/widgets/yasser_character.dart';
 import '../../../../core/widgets/yasser_speech_bubble.dart';
 import '../../../../core/widgets/yasser_surface_card.dart';
+import '../../../pronunciation_game/models/yasser_prompt.dart';
 import '../../../specialist/data/models/specialist_models.dart';
 import '../../data/subscale1_catalog.dart';
 import '../../data/subscale1_scoring.dart';
@@ -333,7 +334,7 @@ class _Subscale1AssessmentViewState extends State<Subscale1AssessmentView>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'تعليمات الفاحص وملاحظاته',
+                    'تعليمات الأخصائي وملاحظاته',
                     style: AppTextStyles.titleMedium.copyWith(
                       fontWeight: FontWeight.w900,
                     ),
@@ -356,7 +357,7 @@ class _Subscale1AssessmentViewState extends State<Subscale1AssessmentView>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'إجراء العرض للفاحص:',
+                          'إجراء العرض للأخصائي:',
                           style: AppTextStyles.labelMedium.copyWith(
                             fontWeight: FontWeight.w800,
                             color: AppColors.primaryDeep,
@@ -390,7 +391,7 @@ class _Subscale1AssessmentViewState extends State<Subscale1AssessmentView>
                     maxLines: 3,
                     onChanged: cubit.setItemNotes,
                     decoration: const InputDecoration(
-                      labelText: 'ملاحظة الفاحص على استجابة الطفل (اختياري)',
+                      labelText: 'ملاحظة الأخصائي على استجابة الطفل (اختياري)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -679,7 +680,7 @@ class _FamiliarizationStepState extends State<_FamiliarizationStep> {
             ),
             SizedBox(height: 6.h),
             Text(
-              'خطوة سريعة للفاحص قبل فتح مراحل المقياس الأربع؛ لا تدخل في الدرجة ويمكن تخطيها مباشرة.',
+              'خطوة سريعة للأخصائي قبل فتح مراحل المقياس الأربع؛ لا تدخل في الدرجة ويمكن تخطيها مباشرة.',
               style: AppTextStyles.bodySmall.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -1181,6 +1182,8 @@ class _InteractiveStageTaskStep extends StatelessWidget {
                     item: item,
                     response: response,
                     onSelectChoice: cubit.setSelectedChoice,
+                    disableAudioPlayback:
+                        state.isRecordingAudio || state.isObservingAudio,
                   ),
                 ),
                 SizedBox(height: 10.h),
@@ -1309,11 +1312,11 @@ class _YasserAssessmentCompanionRowState
       Subscale1DimensionId.attentionToWords =>
         'بص على الصورة كويس.. وقولي دي صورة إيه!',
       Subscale1DimensionId.soundDiscrimination =>
-        'ركّز كويس! اختار الصورتين اللي طلبهم الفاحص سوا!',
+        'ركّز كويس! اختار الصورتين اللي طلبهم الأخصائي سوا!',
       Subscale1DimensionId.soundRecall =>
         'اسمع الصوت كويس عشان تختار الصورة الصح!',
       Subscale1DimensionId.figureGround =>
-        'ركّز في الصوت المطلوب واسمع الفاحص بهدوء!',
+        'ركّز في الصوت المطلوب واسمع الأخصائي بهدوء!',
     };
   }
 
@@ -1377,15 +1380,28 @@ class _YasserAssessmentCompanionRowState
   }
 }
 
+void _playSubscaleAudioClip({
+  required String scriptId,
+  required String fallbackLabel,
+}) {
+  if (!sl.isRegistered<YasserAudioCoordinator>()) return;
+  sl<YasserAudioCoordinator>().playLineOrFallback(
+    scriptId: scriptId,
+    arabicText: fallbackLabel,
+  );
+}
+
 class _ChildStimulusCanvas extends StatelessWidget {
   final Subscale1ItemSpec item;
   final SubscaleItemResponse? response;
   final Future<void> Function(String? choice) onSelectChoice;
+  final bool disableAudioPlayback;
 
   const _ChildStimulusCanvas({
     required this.item,
     required this.response,
     required this.onSelectChoice,
+    this.disableAudioPlayback = false,
   });
 
   @override
@@ -1393,6 +1409,9 @@ class _ChildStimulusCanvas extends StatelessWidget {
     switch (item.interactionKind) {
       case Subscale1InteractionKind.pictureNaming:
       case Subscale1InteractionKind.figureGroundIsolation:
+        final phonemeScriptId = item.targetPhonemeDisplay != null
+            ? YasserPrompt.scriptIdForPhoneme(item.targetPhonemeDisplay!)
+            : null;
         return Column(
           children: [
             ClipRRect(
@@ -1416,22 +1435,46 @@ class _ChildStimulusCanvas extends StatelessWidget {
                     Subscale1InteractionKind.figureGroundIsolation &&
                 item.targetPhonemeDisplay != null) ...[
               SizedBox(height: 8.h),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.secondarySoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  item.fixedProjectMapping
-                      ? 'الصوت المقترح من الفاحص: ${item.targetPhonemeDisplay}'
-                      : 'الصوت المطلوب عزله: ${item.targetPhonemeDisplay}',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: AppColors.secondaryDeep,
-                    fontWeight: FontWeight.w800,
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: (disableAudioPlayback || phonemeScriptId == null)
+                    ? null
+                    : () => _playSubscaleAudioClip(
+                        scriptId: phonemeScriptId,
+                        fallbackLabel: item.targetPhonemeDisplay!,
+                      ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.secondarySoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (phonemeScriptId != null) ...[
+                        const Icon(
+                          Icons.volume_up_rounded,
+                          size: 16,
+                          color: AppColors.secondaryDeep,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          item.fixedProjectMapping
+                              ? 'الصوت المقترح من الأخصائي: ${item.targetPhonemeDisplay}'
+                              : 'الصوت المطلوب عزله: ${item.targetPhonemeDisplay}',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.secondaryDeep,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1467,6 +1510,7 @@ class _ChildStimulusCanvas extends StatelessWidget {
               itemBuilder: (context, idx) {
                 final card = item.cardOptions[idx];
                 final isSelected = selectedIds.contains(card.id);
+                final cardScriptId = YasserPrompt.bundledWordScriptIds[card.id];
                 return InkWell(
                   onTap: () {
                     final next = List<String>.from(selectedIds);
@@ -1495,24 +1539,44 @@ class _ChildStimulusCanvas extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: Column(
+                    child: Stack(
                       children: [
-                        Expanded(
-                          child: Image.asset(
-                            card.assetPath,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) =>
-                                Center(child: Text(card.labelAr)),
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Image.asset(
+                                card.assetPath,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) =>
+                                    Center(child: Text(card.labelAr)),
+                              ),
+                            ),
+                            Text(
+                              card.labelAr,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.labelSmall.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          card.labelAr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.labelSmall.copyWith(
-                            fontWeight: FontWeight.w800,
+                        if (cardScriptId != null)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            child: _MiniCardAudioButton(
+                              tooltip: 'استماع لكلمة ${card.labelAr}',
+                              onTap: disableAudioPlayback
+                                  ? null
+                                  : () => _playSubscaleAudioClip(
+                                      scriptId: cardScriptId,
+                                      fallbackLabel: card.labelAr,
+                                    ),
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -1524,14 +1588,48 @@ class _ChildStimulusCanvas extends StatelessWidget {
 
       case Subscale1InteractionKind.fourCardSoundMatch:
         final selected = response?.selectedChoice;
+        final phonemeScriptId = item.targetPhonemeDisplay != null
+            ? YasserPrompt.scriptIdForPhoneme(item.targetPhonemeDisplay!)
+            : null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'الصورة التي اختارها الطفل:',
-              style: AppTextStyles.labelMedium.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Text(
+                  'الصورة التي اختارها الطفل:',
+                  style: AppTextStyles.labelMedium.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (phonemeScriptId != null &&
+                    item.targetPhonemeDisplay != null)
+                  ActionChip(
+                    avatar: const Icon(
+                      Icons.volume_up_rounded,
+                      size: 16,
+                      color: AppColors.primaryDeep,
+                    ),
+                    backgroundColor: AppColors.primarySoft,
+                    label: Text(
+                      'سماع صوت ${item.targetPhonemeDisplay}',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryDeep,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onPressed: disableAudioPlayback
+                        ? null
+                        : () => _playSubscaleAudioClip(
+                            scriptId: phonemeScriptId,
+                            fallbackLabel: item.targetPhonemeDisplay!,
+                          ),
+                  ),
+              ],
             ),
             SizedBox(height: 8.h),
             GridView.builder(
@@ -1547,6 +1645,7 @@ class _ChildStimulusCanvas extends StatelessWidget {
               itemBuilder: (context, idx) {
                 final card = item.cardOptions[idx];
                 final isSelected = selected == card.id;
+                final cardScriptId = YasserPrompt.bundledWordScriptIds[card.id];
                 return InkWell(
                   onTap: () => onSelectChoice(card.id),
                   borderRadius: BorderRadius.circular(14),
@@ -1566,24 +1665,44 @@ class _ChildStimulusCanvas extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: Column(
+                    child: Stack(
                       children: [
-                        Expanded(
-                          child: Image.asset(
-                            card.assetPath,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) =>
-                                Center(child: Text(card.labelAr)),
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Image.asset(
+                                card.assetPath,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) =>
+                                    Center(child: Text(card.labelAr)),
+                              ),
+                            ),
+                            Text(
+                              card.labelAr,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.labelSmall.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          card.labelAr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.labelSmall.copyWith(
-                            fontWeight: FontWeight.w800,
+                        if (cardScriptId != null)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            child: _MiniCardAudioButton(
+                              tooltip: 'استماع لكلمة ${card.labelAr}',
+                              onTap: disableAudioPlayback
+                                  ? null
+                                  : () => _playSubscaleAudioClip(
+                                      scriptId: cardScriptId,
+                                      fallbackLabel: card.labelAr,
+                                    ),
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -1609,6 +1728,41 @@ class _ChildStimulusCanvas extends StatelessWidget {
                   child: const Text('باخرة / سفينة'),
                 ),
               ),
+            ),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final clip in const [
+                  ('s1w_ship', 'كلمة باخرة'),
+                  ('ph_kh', 'صوت /خ/'),
+                  ('s1w_safeena', 'كلمة سفينة'),
+                  ('ph_f', 'صوت /ف/'),
+                ])
+                  ActionChip(
+                    avatar: const Icon(
+                      Icons.volume_up_rounded,
+                      size: 15,
+                      color: AppColors.primaryDeep,
+                    ),
+                    backgroundColor: AppColors.primarySoft,
+                    label: Text(
+                      clip.$2,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryDeep,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onPressed: disableAudioPlayback
+                        ? null
+                        : () => _playSubscaleAudioClip(
+                            scriptId: clip.$1,
+                            fallbackLabel: clip.$2,
+                          ),
+                  ),
+              ],
             ),
             SizedBox(height: 10.h),
             Text(
@@ -1640,6 +1794,36 @@ class _ChildStimulusCanvas extends StatelessWidget {
   }
 }
 
+class _MiniCardAudioButton extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  const _MiniCardAudioButton({required this.tooltip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppColors.primarySoft.withValues(alpha: 0.92),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: const Padding(
+            padding: EdgeInsets.all(5),
+            child: Icon(
+              Icons.volume_up_rounded,
+              size: 15,
+              color: AppColors.primaryDeep,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ExaminerControlDock extends StatelessWidget {
   final Subscale1State state;
   final Subscale1ItemSpec item;
@@ -1655,14 +1839,17 @@ class _ExaminerControlDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<Subscale1Cubit>();
     final isTraining = item.isTraining;
-    final supportsMic =
-        item.interactionKind == Subscale1InteractionKind.pictureNaming ||
-        item.interactionKind ==
-            Subscale1InteractionKind.figureGroundIsolation ||
-        item.interactionKind == Subscale1InteractionKind.shipInsideWordProbe;
-
     final dimItems = Subscale1Catalog.itemsForDimension(item.dimension);
     final isLastInDim = !isTraining && item.orderInDimension == dimItems.length;
+    final itemWordScriptId = YasserPrompt.bundledWordScriptIds[item.itemId];
+    final itemPhonemeScriptId = item.targetPhonemeDisplay != null
+        ? YasserPrompt.scriptIdForPhoneme(item.targetPhonemeDisplay!)
+        : null;
+    final disablePlayback = state.isRecordingAudio || state.isObservingAudio;
+    final hasAiOutput =
+        response?.aiEvaluatedScore != null ||
+        (response?.aiRationaleAr ?? '').isNotEmpty ||
+        (response?.acousticSummary ?? '').isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -1681,7 +1868,7 @@ class _ExaminerControlDock extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Examiner reference bar (explicitly kept out of child canvas above!)
+          // Specialist reference & audio playback bar (kept out of Stage A child canvas)
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -1696,7 +1883,7 @@ class _ExaminerControlDock extends StatelessWidget {
                 child: Text(
                   isTraining
                       ? 'تدريب تمهيدي (بدون درجة)'
-                      : 'لوحة الفاحص (المرجع المعتمد)',
+                      : 'لوحة الأخصائي (المراجعة والاعتماد)',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: AppColors.primaryDeep,
                     fontWeight: FontWeight.w800,
@@ -1713,6 +1900,28 @@ class _ExaminerControlDock extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              if (itemWordScriptId != null)
+                _DockAudioChip(
+                  label: 'سماع الكلمة',
+                  onTap: disablePlayback
+                      ? null
+                      : () => _playSubscaleAudioClip(
+                          scriptId: itemWordScriptId,
+                          fallbackLabel:
+                              item.referenceTargetLabel ?? item.stimulusLabelAr,
+                        ),
+                ),
+              if (itemPhonemeScriptId != null &&
+                  item.targetPhonemeDisplay != null)
+                _DockAudioChip(
+                  label: 'صوت ${item.targetPhonemeDisplay}',
+                  onTap: disablePlayback
+                      ? null
+                      : () => _playSubscaleAudioClip(
+                          scriptId: itemPhonemeScriptId,
+                          fallbackLabel: item.targetPhonemeDisplay!,
+                        ),
+                ),
               if (item.fixedProjectMapping)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -1775,109 +1984,99 @@ class _ExaminerControlDock extends StatelessWidget {
             ),
           ],
 
-          if (supportsMic) ...[
-            SizedBox(height: 8.h),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
-              decoration: ShapeDecoration(
-                color: state.isRecordingAudio
-                    ? AppColors.accentCoralSoft.withValues(alpha: 0.55)
-                    : AppColors.background,
-                shape: YasserShapes.squircle(
-                  16,
-                  side: BorderSide(
-                    color: state.isRecordingAudio
-                        ? AppColors.accentCoral.withValues(alpha: 0.45)
-                        : AppColors.primary.withValues(alpha: 0.28),
-                  ),
+          SizedBox(height: 8.h),
+          // Designated child voice recording & primary AI evaluation control
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+            decoration: ShapeDecoration(
+              color: state.isRecordingAudio
+                  ? AppColors.accentCoralSoft.withValues(alpha: 0.55)
+                  : AppColors.background,
+              shape: YasserShapes.squircle(
+                16,
+                side: BorderSide(
+                  color: state.isRecordingAudio
+                      ? AppColors.accentCoral.withValues(alpha: 0.45)
+                      : AppColors.primary.withValues(alpha: 0.28),
                 ),
               ),
-              child: Row(
-                children: [
-                  YasserRecordingButton(
-                    size: 48,
-                    showStatusLabel: false,
-                    state: state.isRecordingAudio
-                        ? RecordingOrbState.recording
-                        : (state.isObservingAudio
-                              ? RecordingOrbState.processing
-                              : RecordingOrbState.idle),
-                    statusLabel: state.isRecordingAudio
-                        ? 'إيقاف وتحليل الصوت'
-                        : (state.isObservingAudio
-                              ? 'جارٍ التحليل الصوتي...'
-                              : (cubit.supportsInteractiveRecording
-                                    ? 'بدء تسجيل صوتي استئناسي'
-                                    : 'رصد صوتي أعمى (استئناسي فقط)')),
+            ),
+            child: Row(
+              children: [
+                YasserRecordingButton(
+                  size: 48,
+                  showStatusLabel: false,
+                  state: state.isRecordingAudio
+                      ? RecordingOrbState.recording
+                      : (state.isObservingAudio
+                            ? RecordingOrbState.processing
+                            : RecordingOrbState.idle),
+                  statusLabel: state.isRecordingAudio
+                      ? 'إيقاف التسجيل والتحليل'
+                      : (state.isObservingAudio
+                            ? 'جارٍ التقييم الصوتي...'
+                            : 'تسجيل الصوت'),
+                  onTap: state.isObservingAudio
+                      ? null
+                      : (state.isRecordingAudio
+                            ? cubit.stopInteractiveRecordingAndAnalyze
+                            : cubit.runBlindAcousticObservation),
+                ),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
                     onTap: state.isObservingAudio
                         ? null
                         : (state.isRecordingAudio
                               ? cubit.stopInteractiveRecordingAndAnalyze
                               : cubit.runBlindAcousticObservation),
-                  ),
-                  SizedBox(width: 10.w),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: state.isObservingAudio
-                          ? null
-                          : (state.isRecordingAudio
-                                ? cubit.stopInteractiveRecordingAndAnalyze
-                                : cubit.runBlindAcousticObservation),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              state.isRecordingAudio
-                                  ? 'إيقاف وتحليل الصوت'
-                                  : (state.isObservingAudio
-                                        ? 'جارٍ التحليل الصوتي...'
-                                        : (cubit.supportsInteractiveRecording
-                                              ? 'بدء تسجيل صوتي استئناسي'
-                                              : 'رصد صوتي أعمى (استئناسي فقط)')),
-                              style: AppTextStyles.labelLarge.copyWith(
-                                color: state.isRecordingAudio
-                                    ? AppColors.accentCoralDark
-                                    : AppColors.textPrimary,
-                                fontWeight: FontWeight.w800,
-                              ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            state.isRecordingAudio
+                                ? 'إيقاف التسجيل والتحليل'
+                                : (state.isObservingAudio
+                                      ? 'جارٍ التقييم الصوتي...'
+                                      : 'تسجيل الصوت'),
+                            style: AppTextStyles.labelLarge.copyWith(
+                              color: state.isRecordingAudio
+                                  ? AppColors.accentCoralDark
+                                  : AppColors.textPrimary,
+                              fontWeight: FontWeight.w800,
                             ),
-                            Text(
-                              state.isRecordingAudio
-                                  ? 'اضغط على زر الإيقاف فور انتهاء نطق الطفل'
-                                  : 'اضغط على المايك للرصد الصوتي الاسترشادي',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
+                          ),
+                          Text(
+                            state.isRecordingAudio
+                                ? 'اضغط على زر الإيقاف فور انتهاء نطق الطفل'
+                                : 'اضغط على المايك لتسجيل صوت الطفل',
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.textSecondary,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  if (state.isRecordingAudio) ...[
-                    SizedBox(width: 6.w),
-                    OutlinedButton(
-                      onPressed: cubit.cancelInteractiveRecordingIfActive,
-                      child: const Text('إلغاء'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if ((response?.acousticSummary ?? '').isNotEmpty) ...[
-              SizedBox(height: 4.h),
-              Text(
-                'استئناسي (لا يغيّر الدرجة): ${response!.acousticSummary}',
-                style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.secondaryDeep,
-                  fontWeight: FontWeight.w700,
                 ),
-              ),
-            ],
+                if (state.isRecordingAudio) ...[
+                  SizedBox(width: 6.w),
+                  OutlinedButton(
+                    onPressed: cubit.cancelInteractiveRecordingIfActive,
+                    child: const Text('إلغاء'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          if (hasAiOutput) ...[
+            SizedBox(height: 6.h),
+            _AiEvaluationStatusCard(response: response!),
           ],
 
           SizedBox(height: 8.h),
@@ -1906,6 +2105,160 @@ class _ExaminerControlDock extends StatelessWidget {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DockAudioChip extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+
+  const _DockAudioChip({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.secondarySoft,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.volume_up_rounded,
+              size: 13,
+              color: AppColors.secondaryDeep,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: AppTextStyles.labelSmall.copyWith(
+                color: AppColors.secondaryDeep,
+                fontWeight: FontWeight.w800,
+                fontSize: 10.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiEvaluationStatusCard extends StatelessWidget {
+  final SubscaleItemResponse response;
+
+  const _AiEvaluationStatusCard({required this.response});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool overridden = response.specialistOverridden;
+    final int? aiScore = response.aiEvaluatedScore;
+    final Color accent = overridden
+        ? AppColors.secondaryDeep
+        : (response.isTechnicalRetry
+              ? AppColors.secondaryDeep
+              : (aiScore == 1
+                    ? AppColors.success
+                    : (aiScore == 0
+                          ? AppColors.error
+                          : AppColors.primaryDeep)));
+
+    final String headerText = overridden
+        ? 'تم التعديل بواسطة الأخصائي'
+        : 'تقييم الذكاء الاصطناعي';
+
+    final String? scoreBadge = response.isTechnicalRetry
+        ? 'إعادة تقنية'
+        : (aiScore == 1 ? 'صحيح (1)' : (aiScore == 0 ? 'خطأ (0)' : null));
+
+    final String? confText = response.aiConfidence != null
+        ? '${(response.aiConfidence! * 100).round()}%'
+        : null;
+
+    final String detailText = (response.aiRationaleAr ?? '').isNotEmpty
+        ? response.aiRationaleAr!
+        : (response.acousticSummary ?? '');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: ShapeDecoration(
+        color: accent.withValues(alpha: 0.08),
+        shape: YasserShapes.squircle(
+          12,
+          side: BorderSide(color: accent.withValues(alpha: 0.30)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(
+                overridden
+                    ? Icons.verified_user_rounded
+                    : Icons.auto_awesome_rounded,
+                size: 14,
+                color: accent,
+              ),
+              Text(
+                headerText,
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (scoreBadge != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    scoreBadge,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: accent,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              if (confText != null)
+                Text(
+                  'دقة $confText',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: AppColors.textSecondary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+          if (detailText.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              detailText,
+              style: AppTextStyles.labelSmall.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
       ),
     );

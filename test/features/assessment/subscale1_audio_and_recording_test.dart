@@ -46,10 +46,14 @@ void main() {
 
       final assets = (decoded['assets'] as List<dynamic>)
           .cast<Map<String, dynamic>>();
-      expect(assets.length, 11);
+      expect(assets.length, 57);
+      const allowedStatuses = {
+        'validated_non_scored_narration',
+        'bundled_verified_v4_specialist_reviewable',
+      };
       for (final a in assets) {
         expect(File(a['file_path'] as String).existsSync(), isTrue);
-        expect(a['validation_status'], 'validated_non_scored_narration');
+        expect(allowedStatuses.contains(a['validation_status']), isTrue);
       }
     },
   );
@@ -187,8 +191,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('بدء تسجيل صوتي استئناسي'));
-      await tester.tap(find.text('بدء تسجيل صوتي استئناسي'));
+      await tester.ensureVisible(find.text('تسجيل الصوت'));
+      await tester.tap(find.text('تسجيل الصوت'));
       await tester.pump();
       expect(cubit.state.isRecordingAudio, isTrue);
 
@@ -202,7 +206,7 @@ void main() {
       await tester.pump();
 
       // Start again, then navigate away (dispose widget tree)
-      await tester.tap(find.text('بدء تسجيل صوتي استئناسي'));
+      await tester.tap(find.text('تسجيل الصوت'));
       await tester.pump();
       expect(cubit.state.isRecordingAudio, isTrue);
       await tester.pumpWidget(const SizedBox.shrink());

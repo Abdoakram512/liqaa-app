@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../specialist/data/models/specialist_models.dart';
 import '../../../specialist/presentation/cubits/specialist_cubit.dart';
+import '../../data/subscale1_ai_evaluator.dart';
 import '../../data/subscale1_catalog.dart';
 import '../../data/subscale1_scoring.dart';
 
@@ -25,6 +26,11 @@ typedef Subscale1RecordingStarter =
     Future<void> Function(Subscale1ItemSpec item);
 typedef Subscale1RecordingStopper =
     Future<String?> Function(Subscale1ItemSpec item);
+typedef Subscale1AiRecordingEvaluator =
+    Future<Subscale1AiEvaluationResult> Function(
+      Subscale1ItemSpec item,
+      String? currentSelectedChoice,
+    );
 typedef Subscale1RecordingCanceller = Future<void> Function();
 
 class Subscale1State extends Equatable {
@@ -144,6 +150,7 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
   final BlindAcousticObserver? _acousticObserver;
   final Subscale1RecordingStarter? _recordingStarter;
   final Subscale1RecordingStopper? _recordingStopper;
+  final Subscale1AiRecordingEvaluator? _aiRecordingEvaluator;
   final Subscale1RecordingCanceller? _recordingCanceller;
 
   Subscale1Cubit({
@@ -152,16 +159,19 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
     BlindAcousticObserver? acousticObserver,
     Subscale1RecordingStarter? recordingStarter,
     Subscale1RecordingStopper? recordingStopper,
+    Subscale1AiRecordingEvaluator? aiRecordingEvaluator,
     Subscale1RecordingCanceller? recordingCanceller,
   }) : _specialistCubit = specialistCubit,
        _acousticObserver = acousticObserver,
        _recordingStarter = recordingStarter,
        _recordingStopper = recordingStopper,
+       _aiRecordingEvaluator = aiRecordingEvaluator,
        _recordingCanceller = recordingCanceller,
        super(_restoreInitialState(initialAssessment, specialistCubit));
 
   bool get supportsInteractiveRecording =>
-      _recordingStarter != null && _recordingStopper != null;
+      _recordingStarter != null &&
+      (_aiRecordingEvaluator != null || _recordingStopper != null);
 
   static Subscale1State _restoreInitialState(
     AssessmentRecord assessment,
@@ -295,16 +305,31 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
   Future<void> setSelectedChoice(String? choice) async {
     final item = state.currentItem;
     final prev = state.responsesById[item.itemId];
+    final autoEval = Subscale1AiEvaluator.evaluateSelectionChoice(
+      item: item,
+      selectedChoice: choice,
+    );
+    final bool keepOverride = prev?.specialistOverridden == true;
+    final int? nextScore = keepOverride
+        ? prev?.examinerScore
+        : (autoEval != null ? autoEval.evaluatedScore : prev?.examinerScore);
+
     final updated = SubscaleItemResponse(
       itemId: item.itemId,
       dimensionId: item.dimension.id,
       isTraining: item.isTraining,
       selectedChoice: choice,
-      examinerScore: prev?.examinerScore,
-      acousticSummary: prev?.acousticSummary,
-      isTechnicalRetry: prev?.isTechnicalRetry ?? false,
+      examinerScore: item.isTraining ? null : nextScore,
+      acousticSummary: autoEval?.summaryAr ?? prev?.acousticSummary,
+      isTechnicalRetry: autoEval != null
+          ? false
+          : (prev?.isTechnicalRetry ?? false),
       notes: prev?.notes,
       updatedAt: DateTime.now(),
+      aiEvaluatedScore: autoEval?.evaluatedScore ?? prev?.aiEvaluatedScore,
+      aiConfidence: autoEval?.confidence ?? prev?.aiConfidence,
+      aiRationaleAr: autoEval?.rationaleAr ?? prev?.aiRationaleAr,
+      specialistOverridden: keepOverride,
     );
     _updateResponse(updated);
     await _persistCheckpoint();
@@ -313,6 +338,8 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
   Future<void> setExaminerScore(int? score) async {
     final item = state.currentItem;
     final prev = state.responsesById[item.itemId];
+    final bool overridden =
+        prev?.aiEvaluatedScore != null && prev?.aiEvaluatedScore != score;
     final updated = SubscaleItemResponse(
       itemId: item.itemId,
       dimensionId: item.dimension.id,
@@ -323,6 +350,10 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
       isTechnicalRetry: false,
       notes: prev?.notes,
       updatedAt: DateTime.now(),
+      aiEvaluatedScore: prev?.aiEvaluatedScore,
+      aiConfidence: prev?.aiConfidence,
+      aiRationaleAr: prev?.aiRationaleAr,
+      specialistOverridden: overridden,
     );
     _updateResponse(updated);
     await _persistCheckpoint();
@@ -341,6 +372,10 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
       isTechnicalRetry: true,
       notes: prev?.notes,
       updatedAt: DateTime.now(),
+      aiEvaluatedScore: prev?.aiEvaluatedScore,
+      aiConfidence: prev?.aiConfidence,
+      aiRationaleAr: prev?.aiRationaleAr,
+      specialistOverridden: prev?.aiEvaluatedScore != null,
     );
     _updateResponse(updated);
     emit(
@@ -366,6 +401,10 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
       isTechnicalRetry: prev?.isTechnicalRetry ?? false,
       notes: trimmed.isEmpty ? null : trimmed,
       updatedAt: DateTime.now(),
+      aiEvaluatedScore: prev?.aiEvaluatedScore,
+      aiConfidence: prev?.aiConfidence,
+      aiRationaleAr: prev?.aiRationaleAr,
+      specialistOverridden: prev?.specialistOverridden ?? false,
     );
     _updateResponse(updated);
     await _persistCheckpoint();
@@ -389,14 +428,17 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
         state.copyWith(
           isRecordingAudio: false,
           statusBannerMessage:
-              'تعذّر بدء تسجيل الصوت ($e). يظل تقييم الفاحص متاحًا.',
+              'تعذّر بدء تسجيل الصوت ($e). يظل تقييم الأخصائي متاحًا.',
         ),
       );
     }
   }
 
   Future<void> stopInteractiveRecordingAndAnalyze() async {
-    if (!state.isRecordingAudio || _recordingStopper == null) return;
+    if (!state.isRecordingAudio ||
+        (_aiRecordingEvaluator == null && _recordingStopper == null)) {
+      return;
+    }
     final item = state.currentItem;
     emit(
       state.copyWith(
@@ -406,9 +448,48 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
       ),
     );
     try {
-      final resultSummary = await _recordingStopper(item);
-      if (isClosed) return;
       final prev = state.responsesById[item.itemId];
+      if (_aiRecordingEvaluator != null) {
+        final aiResult = await _aiRecordingEvaluator(
+          item,
+          prev?.selectedChoice,
+        );
+        if (isClosed) return;
+        final updated = SubscaleItemResponse(
+          itemId: item.itemId,
+          dimensionId: item.dimension.id,
+          isTraining: item.isTraining,
+          selectedChoice: aiResult.matchedChoiceId ?? prev?.selectedChoice,
+          examinerScore: aiResult.isTechnicalRetry || item.isTraining
+              ? null
+              : aiResult.evaluatedScore,
+          acousticSummary: aiResult.summaryAr,
+          isTechnicalRetry: aiResult.isTechnicalRetry,
+          notes: prev?.notes,
+          updatedAt: DateTime.now(),
+          aiEvaluatedScore: aiResult.isTechnicalRetry
+              ? null
+              : aiResult.evaluatedScore,
+          aiConfidence: aiResult.confidence,
+          aiRationaleAr: aiResult.rationaleAr,
+          specialistOverridden: false,
+        );
+        _updateResponse(updated);
+        emit(
+          state.copyWith(
+            isObservingAudio: false,
+            statusBannerMessage: aiResult.isTechnicalRetry
+                ? aiResult.rationaleAr
+                : null,
+            clearStatusBanner: !aiResult.isTechnicalRetry,
+          ),
+        );
+        await _persistCheckpoint();
+        return;
+      }
+
+      final resultSummary = await _recordingStopper!(item);
+      if (isClosed) return;
       final updated = SubscaleItemResponse(
         itemId: item.itemId,
         dimensionId: item.dimension.id,
@@ -419,6 +500,10 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
         isTechnicalRetry: prev?.isTechnicalRetry ?? false,
         notes: prev?.notes,
         updatedAt: DateTime.now(),
+        aiEvaluatedScore: prev?.aiEvaluatedScore,
+        aiConfidence: prev?.aiConfidence,
+        aiRationaleAr: prev?.aiRationaleAr,
+        specialistOverridden: prev?.specialistOverridden ?? false,
       );
       _updateResponse(updated);
       emit(state.copyWith(isObservingAudio: false));
@@ -430,7 +515,7 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
           isRecordingAudio: false,
           isObservingAudio: false,
           statusBannerMessage:
-              'تعذّر تحليل التسجيل ($e). يظل تقييم الفاحص متاحًا.',
+              'تعذّر تحليل التسجيل ($e). يظل تقييم الأخصائي متاحًا.',
         ),
       );
     }
@@ -490,7 +575,7 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
         state.copyWith(
           isObservingAudio: false,
           statusBannerMessage:
-              'تعذّر الرصد الصوتي ($e). يظل قرار الفاحص متاحًا.',
+              'تعذّر التقييم الصوتي ($e). يظل قرار الأخصائي متاحًا.',
         ),
       );
     }
