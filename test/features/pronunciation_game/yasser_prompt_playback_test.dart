@@ -82,7 +82,10 @@ void main() {
     when(() => repository.recorder).thenReturn(recorder);
     when(() => repository.vadEngine).thenReturn(vadEngine);
     when(() => repository.phonemeEngine).thenReturn(phonemeEngine);
-    when(() => repository.initialize()).thenAnswer((_) async {});
+    when(() => repository.isPhonemeRecognitionReady).thenReturn(true);
+    when(
+      () => repository.initializeForSpeechAnalysis(),
+    ).thenAnswer((_) async {});
     when(() => repository.vocabulary).thenReturn([word]);
 
     cubit = PronunciationGameCubit(repository, audioPlayer: player);

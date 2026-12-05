@@ -44,9 +44,11 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
   int _evalSeq = 0;
   final Set<String> _masteredWordIds = {};
 
+  // Wav2Vec2 may live in the background worker instead of the main isolate,
+  // so phoneme readiness comes from the repository, not the main session.
   bool get _speechModelsReady =>
       _repository.vadEngine.isNativeAvailable &&
-      _repository.phonemeEngine.isNativeAvailable;
+      _repository.isPhonemeRecognitionReady;
 
   bool get _canInteract =>
       !_closing &&
@@ -203,7 +205,9 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
   Future<void> initializeGame() async {
     emit(state.copyWith(status: GameStatus.loading, clearError: true));
     try {
-      await _repository.initialize();
+      // Speech analysis only: the game never transcribes, so Whisper Tiny
+      // (~100 MB) is not loaded.
+      await _repository.initializeForSpeechAnalysis();
       if (_closing) return;
       final words = _filterWords(_repository.vocabulary);
       final currentWord = words.isNotEmpty ? words.first : null;
@@ -308,7 +312,7 @@ class PronunciationGameCubit extends Cubit<PronunciationGameState>
         if (!_repository.vadEngine.isNativeAvailable) {
           await _repository.vadEngine.initialize();
         }
-        if (!_repository.phonemeEngine.isNativeAvailable) {
+        if (!_repository.isPhonemeRecognitionReady) {
           await _repository.phonemeEngine.initialize();
         }
         if (_closing) {

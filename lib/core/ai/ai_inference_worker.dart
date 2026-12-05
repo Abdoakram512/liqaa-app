@@ -2,12 +2,20 @@ import 'dart:async';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 
+import 'audio_preprocessor.dart';
 import 'models/phoneme_token.dart';
 import 'phoneme_recognition_engine.dart';
+import 'rnnoise_denoiser_engine.dart';
+import 'silero_vad_engine.dart';
+import 'speech_front_end.dart';
 import 'speech_to_text_engine.dart';
 
+/// Which [SpeechFrontEnd] pipeline the worker runs before phoneme recognition.
+enum SpeechPipelineMode { evaluation, observation }
+
 /// Persistent dedicated background Isolate worker that owns heavyweight native ONNX
-/// sessions (`Wav2Vec2-eSpeak` & `Whisper Tiny`) cleanly off the Flutter UI thread.
+/// sessions (`Wav2Vec2-eSpeak`, `Whisper Tiny`, and optionally the Silero VAD +
+/// GTCRN speech front end) cleanly off the Flutter UI thread.
 ///
 /// Native FFI pointers remain strictly confined inside the worker isolate; only plain
 /// Dart typed audio buffers and immutable result payloads cross isolate ports.
@@ -21,19 +29,30 @@ class AiInferenceWorker {
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
   Future<void>? _initFuture;
   bool _isReady = false;
+  bool _frontEndReady = false;
   bool _disposed = false;
   String? _lastError;
 
   bool get isReady => _isReady && _workerSendPort != null;
+
+  /// True when Silero VAD and GTCRN are also loaded natively in the worker, so
+  /// [runSpeechPipeline] can keep the whole speech front end off the UI isolate.
+  bool get isFrontEndReady => isReady && _frontEndReady;
   String? get lastError => _lastError;
 
   /// Spawns the worker isolate and initializes ONNX sessions using resolved filesystem paths.
+  ///
+  /// When [vadModelPath] and [gtcrnModelPath] are given, the worker also hosts the
+  /// speech front end, configured identically to [vadConfig].
   Future<bool> initialize({
     String? wav2vecModelPath,
     String? wav2vecVocabPath,
     String? whisperEncoderPath,
     String? whisperDecoderPath,
     String? whisperTokensPath,
+    String? vadModelPath,
+    String? gtcrnModelPath,
+    SileroVadEngine? vadConfig,
   }) async {
     if (_disposed) return false;
     if (isReady) return true;
@@ -75,9 +94,19 @@ class AiInferenceWorker {
         'whisperEncoderPath': whisperEncoderPath,
         'whisperDecoderPath': whisperDecoderPath,
         'whisperTokensPath': whisperTokensPath,
+        'vadModelPath': vadModelPath,
+        'gtcrnModelPath': gtcrnModelPath,
+        if (vadConfig != null) ...{
+          'vadThreshold': vadConfig.speechThreshold,
+          'vadMinSpeechMs': vadConfig.minSpeechDurationMs,
+          'vadSilencePaddingMs': vadConfig.speechSilencePaddingMs,
+          'vadPreRollMs': vadConfig.preRollMs,
+          'vadPostRollMs': vadConfig.postRollMs,
+        },
       }, timeout: const Duration(seconds: 30));
 
       _isReady = res['ok'] == true;
+      _frontEndReady = res['frontEndOk'] == true;
       _lastError = res['error'] as String?;
       return _isReady;
     } catch (e) {
@@ -114,6 +143,77 @@ class AiInferenceWorker {
       'sampleRate': sampleRate,
     }, timeout: const Duration(seconds: 25));
 
+    return _phonemeResultFromMessage(res);
+  }
+
+  /// Runs WAV decode → Silero VAD → GTCRN → Wav2Vec2 entirely inside the worker.
+  ///
+  /// [denoiseEnabled] and [denoiserMode] mirror the main-isolate denoiser's
+  /// current runtime settings. Returns null when the worker cannot serve the
+  /// request (not ready, transport failure or timeout) so the caller can fall
+  /// back to the main-isolate path.
+  Future<(SpeechFrontEndResult, PhonemeRecognitionResult?)?> runSpeechPipeline({
+    required Uint8List rawAudioBytes,
+    required SpeechPipelineMode mode,
+    required bool denoiseEnabled,
+    required DenoiserMode denoiserMode,
+    bool? overrideDenoise,
+  }) async {
+    if (!isFrontEndReady) return null;
+
+    final res = await _sendRequest({
+      'cmd': 'speech',
+      'mode': mode.index,
+      'wav': TransferableTypedData.fromList([rawAudioBytes]),
+      'denoiseEnabled': denoiseEnabled,
+      'denoiserMode': denoiserMode.index,
+      'overrideDenoise': overrideDenoise,
+    }, timeout: const Duration(seconds: 30));
+
+    final frontEnd = res['frontEnd'];
+    if (frontEnd is! Map) return null;
+    final phonemes = res['phonemes'];
+    return (
+      SpeechFrontEndResult.fromMessage(frontEnd),
+      phonemes is Map<String, dynamic>
+          ? _phonemeResultFromMessage(phonemes)
+          : null,
+    );
+  }
+
+  static Map<String, dynamic> _phonemeResultToMessage(
+    PhonemeRecognitionResult res,
+  ) => {
+    'ok': !res.hasError,
+    'isNative': res.isNativeModel,
+    'latencyMs': res.latencyMs,
+    'frameCount': res.frameCount,
+    'audioDurationMs': res.audioDurationMs,
+    'avgConf': res.averageConfidence,
+    'avgMargin': res.averageAcousticMargin,
+    'error': res.errorMessage,
+    'tokens': res.tokens
+        .map(
+          (t) => {
+            'symbol': t.symbol,
+            'arabicSymbol': t.arabicSymbol,
+            'tokenId': t.tokenId,
+            'confidence': t.confidence,
+            'acousticMargin': t.acousticMargin,
+            'startFrame': t.startFrame,
+            'endFrame': t.endFrame,
+            'startMs': t.startMs,
+            'endMs': t.endMs,
+            'isAccurate': t.isAccurate,
+            'isTimestampEstimated': t.isTimestampEstimated,
+          },
+        )
+        .toList(),
+  };
+
+  static PhonemeRecognitionResult _phonemeResultFromMessage(
+    Map<String, dynamic> res,
+  ) {
     if (res['ok'] != true && (res['error'] as String?) != null) {
       return PhonemeRecognitionResult(
         tokens: const [],
@@ -243,8 +343,11 @@ class AiInferenceWorker {
     final cmdPort = ReceivePort();
     initReplyPort.send(cmdPort.sendPort);
 
+    const preprocessor = AudioPreprocessor();
     PhonemeRecognitionEngine? phonemeEngine;
     SpeechToTextEngine? sttEngine;
+    SileroVadEngine? vadEngine;
+    RnnoiseDenoiserEngine? denoiserEngine;
 
     // Serialize worker queue sequentially to match native session constraints.
     Future<void> chain = Future<void>.value();
@@ -258,8 +361,12 @@ class AiInferenceWorker {
       if (cmd == 'dispose') {
         phonemeEngine?.dispose();
         sttEngine?.dispose();
+        vadEngine?.dispose();
+        denoiserEngine?.dispose();
         phonemeEngine = null;
         sttEngine = null;
+        vadEngine = null;
+        denoiserEngine = null;
         cmdPort.close();
         return;
       }
@@ -290,11 +397,81 @@ class AiInferenceWorker {
               );
               await sttEngine!.initialize();
             }
+            final vadPath = rawMsg['vadModelPath'] as String?;
+            final gtcrnPath = rawMsg['gtcrnModelPath'] as String?;
+            if (vadPath != null && gtcrnPath != null) {
+              vadEngine?.dispose();
+              denoiserEngine?.dispose();
+              vadEngine = SileroVadEngine(
+                speechThreshold:
+                    (rawMsg['vadThreshold'] as num?)?.toDouble() ?? 0.35,
+                minSpeechDurationMs: rawMsg['vadMinSpeechMs'] as int? ?? 80,
+                speechSilencePaddingMs:
+                    rawMsg['vadSilencePaddingMs'] as int? ?? 200,
+                preRollMs: rawMsg['vadPreRollMs'] as int? ?? 150,
+                postRollMs: rawMsg['vadPostRollMs'] as int? ?? 200,
+                modelPathOverride: vadPath,
+              );
+              denoiserEngine = RnnoiseDenoiserEngine(
+                preprocessor: preprocessor,
+                modelPathOverride: gtcrnPath,
+              );
+              await vadEngine!.initialize();
+              await denoiserEngine!.initialize();
+            }
             final bool w2vOk = phonemeEngine?.isNativeAvailable ?? false;
+            final bool frontEndOk =
+                (vadEngine?.isNativeAvailable ?? false) &&
+                (denoiserEngine?.isNativeAvailable ?? false);
             replyPort?.send({
               'id': id,
               'ok': w2vOk,
+              'frontEndOk': frontEndOk,
               'error': phonemeEngine?.lastError,
+            });
+          } else if (cmd == 'speech') {
+            final vad = vadEngine;
+            final denoiser = denoiserEngine;
+            final phoneme = phonemeEngine;
+            if (vad == null || denoiser == null || phoneme == null) {
+              replyPort?.send({
+                'id': id,
+                'ok': false,
+                'error': 'Speech front end not initialized in worker.',
+              });
+              return;
+            }
+            final ttd = rawMsg['wav'] as TransferableTypedData;
+            final Uint8List wav = ttd.materialize().asUint8List();
+            denoiser.enabled = rawMsg['denoiseEnabled'] as bool? ?? true;
+            denoiser.mode = DenoiserMode.values[rawMsg['denoiserMode'] as int];
+            final mode = SpeechPipelineMode.values[rawMsg['mode'] as int];
+            final SpeechFrontEndResult frontEnd =
+                mode == SpeechPipelineMode.evaluation
+                ? SpeechFrontEnd.runEvaluation(
+                    rawAudioBytes: wav,
+                    preprocessor: preprocessor,
+                    vadEngine: vad,
+                    denoiserEngine: denoiser,
+                    overrideDenoise: rawMsg['overrideDenoise'] as bool?,
+                  )
+                : SpeechFrontEnd.runObservation(
+                    rawAudioBytes: wav,
+                    preprocessor: preprocessor,
+                    vadEngine: vad,
+                    denoiserEngine: denoiser,
+                  );
+            Map<String, dynamic>? phonemes;
+            if (frontEnd.isOk) {
+              phonemes = _phonemeResultToMessage(
+                await phoneme.recognizePhonemesDetailed(frontEnd.samples!),
+              );
+            }
+            replyPort?.send({
+              'id': id,
+              'ok': true,
+              'frontEnd': frontEnd.toMessage(),
+              'phonemes': phonemes,
             });
           } else if (cmd == 'phonemes') {
             final ttd = rawMsg['pcm'] as TransferableTypedData;
@@ -313,34 +490,7 @@ class AiInferenceWorker {
               samples,
               sampleRate: sr,
             );
-            replyPort?.send({
-              'id': id,
-              'ok': !res.hasError,
-              'isNative': res.isNativeModel,
-              'latencyMs': res.latencyMs,
-              'frameCount': res.frameCount,
-              'audioDurationMs': res.audioDurationMs,
-              'avgConf': res.averageConfidence,
-              'avgMargin': res.averageAcousticMargin,
-              'error': res.errorMessage,
-              'tokens': res.tokens
-                  .map(
-                    (t) => {
-                      'symbol': t.symbol,
-                      'arabicSymbol': t.arabicSymbol,
-                      'tokenId': t.tokenId,
-                      'confidence': t.confidence,
-                      'acousticMargin': t.acousticMargin,
-                      'startFrame': t.startFrame,
-                      'endFrame': t.endFrame,
-                      'startMs': t.startMs,
-                      'endMs': t.endMs,
-                      'isAccurate': t.isAccurate,
-                      'isTimestampEstimated': t.isTimestampEstimated,
-                    },
-                  )
-                  .toList(),
-            });
+            replyPort?.send({'id': id, ..._phonemeResultToMessage(res)});
           } else if (cmd == 'stt') {
             final ttd = rawMsg['pcm'] as TransferableTypedData;
             final sr = rawMsg['sampleRate'] as int? ?? 16000;

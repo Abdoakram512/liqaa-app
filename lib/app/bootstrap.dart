@@ -10,31 +10,23 @@ import 'dependency_injection/service_locator.dart';
 
 Future<void> initDependencies() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await EasyLocalization.ensureInitialized();
 
-  // Initialize RiveNative C++ Runtime and Renderer
-  try {
-    await rive.RiveNative.init();
-  } catch (e) {
-    debugPrint('[Bootstrap] RiveNative initialization warning: $e');
-  }
-
-  // Initialize App Configuration
+  // Initialize App Configuration (synchronous, needed by networking)
   AppConfig.initialize();
 
-  // Explicit official options; unsupported platforms remain signed out.
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    FirebaseFirestore.instance.settings = const Settings(
-      persistenceEnabled: false,
-    );
-  } catch (_) {
-    debugPrint('[Bootstrap] Firebase unavailable; authentication is disabled.');
-  }
+  // These start-up steps are independent of each other, so they run
+  // concurrently: cold start waits for the slowest one, not for their sum.
+  await Future.wait<void>([
+    EasyLocalization.ensureInitialized(),
+    _initRiveRuntime(),
+    _initFirebase(),
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]),
+  ]);
 
-  // Setup Dependency Injection
+  // Setup Dependency Injection (reads Firebase readiness, so it runs after)
   await setupServiceLocator();
 
   // Set system UI overlay style
@@ -47,10 +39,27 @@ Future<void> initDependencies() async {
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
+}
 
-  // Preferred orientations
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+/// Initializes the RiveNative C++ runtime and renderer.
+Future<void> _initRiveRuntime() async {
+  try {
+    await rive.RiveNative.init();
+  } catch (e) {
+    debugPrint('[Bootstrap] RiveNative initialization warning: $e');
+  }
+}
+
+/// Explicit official options; unsupported platforms remain signed out.
+Future<void> _initFirebase() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: false,
+    );
+  } catch (_) {
+    debugPrint('[Bootstrap] Firebase unavailable; authentication is disabled.');
+  }
 }

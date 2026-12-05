@@ -24,6 +24,21 @@ class FirestoreSpecialistRepository implements SpecialistRepository {
       .doc(_specialistUid)
       .collection('cases');
 
+  /// The `cases` query currently in flight, shared by concurrent callers.
+  ///
+  /// Loading the workspace runs getCases, getSessions, getAttempts,
+  /// getAssignments and getAssessments together; each needs the case list.
+  /// Sharing the pending read turns five identical queries into one. The
+  /// snapshot is not kept once the read completes, so later calls always read
+  /// fresh data.
+  Future<QuerySnapshot<Map<String, dynamic>>>? _casesReadInFlight;
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _readCases() {
+    return _casesReadInFlight ??= _casesCollection.get().whenComplete(() {
+      _casesReadInFlight = null;
+    });
+  }
+
   CollectionReference<Map<String, dynamic>> _subcollection(
     String caseId,
     String name,
@@ -31,7 +46,7 @@ class FirestoreSpecialistRepository implements SpecialistRepository {
 
   @override
   Future<List<SpecialistCase>> getCases() async {
-    final snapshot = await _casesCollection.get();
+    final snapshot = await _readCases();
     final cases = snapshot.docs
         .map((doc) => SpecialistCase.fromJson(doc.data(), documentId: doc.id))
         .toList();
@@ -278,7 +293,7 @@ class FirestoreSpecialistRepository implements SpecialistRepository {
       final snap = await _subcollection(caseId, subcollectionName).get();
       return snap.docs.map((d) => fromJson(d.data())).toList();
     }
-    final casesSnap = await _casesCollection.get();
+    final casesSnap = await _readCases();
     final snapshots = await Future.wait(
       casesSnap.docs.map(
         (caseDoc) => caseDoc.reference.collection(subcollectionName).get(),

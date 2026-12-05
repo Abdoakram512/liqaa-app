@@ -7,6 +7,7 @@ import 'ai_inference_worker.dart';
 import 'audio_preprocessor.dart';
 import 'audio_recorder_service.dart';
 import 'silero_vad_engine.dart';
+import 'speech_front_end.dart';
 import 'rnnoise_denoiser_engine.dart';
 import 'phoneme_recognition_engine.dart';
 import 'pronunciation_evaluator.dart';
@@ -105,6 +106,12 @@ class PronunciationRepository {
 
   bool get isInitialized => _isInitialized;
   bool get isSpeechAnalysisReady => _speechAnalysisReady;
+
+  /// True when Wav2Vec2 phoneme recognition can run, either in the background
+  /// worker or in the main-isolate session.
+  bool get isPhonemeRecognitionReady =>
+      phonemeEngine.isNativeAvailable ||
+      (useBackgroundWorker && (_worker?.isReady ?? false));
   List<VocabularyWord> get vocabulary => _vocabulary;
 
   /// Task-scoped lazy initialization for speech/phoneme evaluation:
@@ -126,6 +133,13 @@ class PronunciationRepository {
         workerReady = await _worker.initialize(
           wav2vecModelPath: phonemeEngine.modelPath,
           wav2vecVocabPath: phonemeEngine.vocabPath,
+          vadModelPath: vadEngine.isNativeAvailable
+              ? vadEngine.modelPath
+              : null,
+          gtcrnModelPath: denoiserEngine.isNativeAvailable
+              ? denoiserEngine.modelPath
+              : null,
+          vadConfig: vadEngine,
         );
       }
     }
@@ -228,184 +242,146 @@ class PronunciationRepository {
       );
     }
 
-    // 1. Unified WAV validation, chunk parsing, downmix, & resampling to 16kHz mono Float32
-    late final PreprocessedAudio audio;
-    try {
-      audio = preprocessor.preprocessWav(
-        rawAudioBytes,
-        targetSampleRate: 16000,
-      );
-    } on InvalidAudioFormatException catch (e) {
-      sw.stop();
-      return _systemFailure(
-        word: targetWord,
-        errorType: AssessmentErrorType.invalidAudioFormat,
-        clinicalName: 'صيغة الصوت غير صالحة (Invalid WAV Format)',
-        stage: 'AudioPreprocessor',
-        detail: e.message,
-        userMessage: 'تنسيق الصوت المسجّل غير سليم (${e.message}).',
-        latencyMs: sw.elapsedMilliseconds,
-      );
-    }
+    // 1-3. WAV decode → Silero VAD → GTCRN (inside the AI worker when available)
+    final (
+      SpeechFrontEndResult frontEnd,
+      PhonemeRecognitionResult? remote,
+    ) = await _runSpeechPipeline(
+      rawAudioBytes: rawAudioBytes,
+      mode: SpeechPipelineMode.evaluation,
+      overrideDenoise: overrideDenoise,
+    );
 
-    Float32List samples = preprocessor.removeDcOffset(audio.samples);
-    final double rawRms = preprocessor.calculateRms(samples);
-    final double rawPeak = preprocessor.calculatePeak(samples);
-    final double rawSnr = preprocessor.estimateSnrDb(samples);
-
-    // Extreme distortion / constant high-energy noise check
-    if (rawSnr < 2.0 && rawRms > 0.08) {
-      sw.stop();
-      return PronunciationAssessment(
-        targetWord: targetWord.id,
-        targetWordArabic: targetWord.wordArabic,
-        recognizedTranscript: '',
-        overallScore: 0.0,
-        stars: 0,
-        errorType: AssessmentErrorType.poorAudioQuality,
-        clinicalErrorName: 'جودة صوت منخفضة (Poor SNR / High Noise)',
-        targetPhoneme: targetWord.targetPhoneme,
-        alignments: _deletedAlignments(targetWord),
-        recognizedPhonemes: const [],
-        yasserFeedbackMessage: 'في دوشة حواليك شوية! روح لمكان أهدى وجرب تاني.',
-        yasserPose: 'thinking',
-        latencyMs: sw.elapsedMilliseconds,
-        passed: false,
-      );
+    switch (frontEnd.outcome) {
+      case SpeechFrontEndOutcome.ok:
+        break;
+      case SpeechFrontEndOutcome.invalidFormat:
+        sw.stop();
+        return _systemFailure(
+          word: targetWord,
+          errorType: AssessmentErrorType.invalidAudioFormat,
+          clinicalName: 'صيغة الصوت غير صالحة (Invalid WAV Format)',
+          stage: 'AudioPreprocessor',
+          detail: frontEnd.detail!,
+          userMessage: 'تنسيق الصوت المسجّل غير سليم (${frontEnd.detail}).',
+          latencyMs: sw.elapsedMilliseconds,
+        );
+      case SpeechFrontEndOutcome.distorted:
+        // Extreme distortion / constant high-energy noise check
+        sw.stop();
+        return PronunciationAssessment(
+          targetWord: targetWord.id,
+          targetWordArabic: targetWord.wordArabic,
+          recognizedTranscript: '',
+          overallScore: 0.0,
+          stars: 0,
+          errorType: AssessmentErrorType.poorAudioQuality,
+          clinicalErrorName: 'جودة صوت منخفضة (Poor SNR / High Noise)',
+          targetPhoneme: targetWord.targetPhoneme,
+          alignments: _deletedAlignments(targetWord),
+          recognizedPhonemes: const [],
+          yasserFeedbackMessage:
+              'في دوشة حواليك شوية! روح لمكان أهدى وجرب تاني.',
+          yasserPose: 'thinking',
+          latencyMs: sw.elapsedMilliseconds,
+          passed: false,
+        );
+      case SpeechFrontEndOutcome.digitalSilence:
+        // Reject only dead digital silence before VAD
+        final double rawPeak = frontEnd.rawPeak;
+        sw.stop();
+        return PronunciationAssessment(
+          targetWord: targetWord.id,
+          targetWordArabic: targetWord.wordArabic,
+          recognizedTranscript: '',
+          overallScore: 0.0,
+          stars: 0,
+          errorType: AssessmentErrorType.noSpeech,
+          clinicalErrorName:
+              'صمت رقمي تام (Digital Silence: peak=${rawPeak.toStringAsFixed(4)})',
+          targetPhoneme: targetWord.targetPhoneme,
+          alignments: _deletedAlignments(targetWord),
+          recognizedPhonemes: const [],
+          yasserFeedbackMessage:
+              'المايك لم يلتقط أي صوت (إشارة صامتة تماماً).. تأكد من عدم كتم المايك وتحدث بوضوح!',
+          yasserPose: 'thinking',
+          latencyMs: sw.elapsedMilliseconds,
+          passed: false,
+          pipelineStageFailed: 'AudioSignalCheck',
+          diagnosticError:
+              'Raw peak amplitude ${rawPeak.toStringAsFixed(5)} below digital silence gate 0.002.',
+        );
+      case SpeechFrontEndOutcome.vadUnavailable:
+        sw.stop();
+        return _systemFailure(
+          word: targetWord,
+          errorType: AssessmentErrorType.modelInitFailed,
+          clinicalName: 'فشل تهيئة نموذج كشف الصوت (Silero VAD Unavailable)',
+          stage: 'SileroVAD',
+          detail: frontEnd.detail ?? 'Native Silero VAD not loaded.',
+          userMessage:
+              'تعذّر تشغيل نموذج كشف الصوت (Silero VAD). راجع مختبر النماذج.',
+          latencyMs: sw.elapsedMilliseconds,
+        );
+      case SpeechFrontEndOutcome.vadError:
+        sw.stop();
+        return _systemFailure(
+          word: targetWord,
+          errorType: AssessmentErrorType.inferenceFailed,
+          clinicalName: 'فشل استدلال كشف الصوت (Silero VAD Error)',
+          stage: 'SileroVAD',
+          detail: frontEnd.detail!,
+          userMessage: 'حصل خطأ أثناء تحليل نشاط الصوت (${frontEnd.detail}).',
+          latencyMs: sw.elapsedMilliseconds,
+        );
+      case SpeechFrontEndOutcome.noSpeech:
+        sw.stop();
+        return evaluator.evaluate(
+          word: targetWord,
+          recognizedTokens: const [],
+          latencyMs: sw.elapsedMilliseconds,
+        );
+      case SpeechFrontEndOutcome.weakSignal:
+        final double speechRms = frontEnd.speechRms;
+        sw.stop();
+        return PronunciationAssessment(
+          targetWord: targetWord.id,
+          targetWordArabic: targetWord.wordArabic,
+          recognizedTranscript: '',
+          overallScore: 0.0,
+          stars: 0,
+          errorType: AssessmentErrorType.poorAudioQuality,
+          clinicalErrorName:
+              'صوت ضعيف جداً (Weak Audio RMS=${speechRms.toStringAsFixed(5)})',
+          targetPhoneme: targetWord.targetPhoneme,
+          alignments: _deletedAlignments(targetWord),
+          recognizedPhonemes: const [],
+          yasserFeedbackMessage:
+              'الصوت منخفض جداً.. قرّب شوية من المايك وقول الكلمة بصوت أوضح!',
+          yasserPose: 'thinking',
+          latencyMs: sw.elapsedMilliseconds,
+          passed: false,
+          pipelineStageFailed: 'WeakSignalCheck',
+          diagnosticError:
+              'Trimmed speech RMS ${speechRms.toStringAsFixed(5)} below minimum gate 0.0015.',
+        );
+      case SpeechFrontEndOutcome.denoiseFailed:
+        sw.stop();
+        return _systemFailure(
+          word: targetWord,
+          errorType: frontEnd.denoiserNative
+              ? AssessmentErrorType.inferenceFailed
+              : AssessmentErrorType.modelInitFailed,
+          clinicalName: 'فشل عزل الضوضاء العصبي (GTCRN Error)',
+          stage: 'GTCRNDenoiser',
+          detail: frontEnd.detail ?? 'GTCRN failed without details.',
+          userMessage: 'تعذّر معالجة عزل الضوضاء: ${frontEnd.detail}',
+          latencyMs: sw.elapsedMilliseconds,
+        );
     }
-
-    // Reject only dead digital silence before VAD; allow quiet padded recordings into Silero VAD
-    if (rawPeak < 0.002) {
-      sw.stop();
-      return PronunciationAssessment(
-        targetWord: targetWord.id,
-        targetWordArabic: targetWord.wordArabic,
-        recognizedTranscript: '',
-        overallScore: 0.0,
-        stars: 0,
-        errorType: AssessmentErrorType.noSpeech,
-        clinicalErrorName:
-            'صمت رقمي تام (Digital Silence: peak=${rawPeak.toStringAsFixed(4)})',
-        targetPhoneme: targetWord.targetPhoneme,
-        alignments: _deletedAlignments(targetWord),
-        recognizedPhonemes: const [],
-        yasserFeedbackMessage:
-            'المايك لم يلتقط أي صوت (إشارة صامتة تماماً).. تأكد من عدم كتم المايك وتحدث بوضوح!',
-        yasserPose: 'thinking',
-        latencyMs: sw.elapsedMilliseconds,
-        passed: false,
-        pipelineStageFailed: 'AudioSignalCheck',
-        diagnosticError:
-            'Raw peak amplitude ${rawPeak.toStringAsFixed(5)} below digital silence gate 0.002.',
-      );
-    }
-
-    // 2. Silero VAD on unscaled DC-removed signal (prevents gain-shifted VAD boundary clips)
-    if (!vadEngine.isNativeAvailable) {
-      sw.stop();
-      return _systemFailure(
-        word: targetWord,
-        errorType: AssessmentErrorType.modelInitFailed,
-        clinicalName: 'فشل تهيئة نموذج كشف الصوت (Silero VAD Unavailable)',
-        stage: 'SileroVAD',
-        detail: vadEngine.lastError ?? 'Native Silero VAD not loaded.',
-        userMessage:
-            'تعذّر تشغيل نموذج كشف الصوت (Silero VAD). راجع مختبر النماذج.',
-        latencyMs: sw.elapsedMilliseconds,
-      );
-    }
-
-    final VadAnalysisResult vad = vadEngine.analyze(samples);
-    if (vad.errorMessage != null) {
-      sw.stop();
-      return _systemFailure(
-        word: targetWord,
-        errorType: AssessmentErrorType.inferenceFailed,
-        clinicalName: 'فشل استدلال كشف الصوت (Silero VAD Error)',
-        stage: 'SileroVAD',
-        detail: vad.errorMessage!,
-        userMessage: 'حصل خطأ أثناء تحليل نشاط الصوت (${vad.errorMessage}).',
-        latencyMs: sw.elapsedMilliseconds,
-      );
-    }
-
-    if (!vad.speechDetected ||
-        vad.trimmedSamples == null ||
-        vad.trimmedSamples!.isEmpty) {
-      sw.stop();
-      return evaluator.evaluate(
-        word: targetWord,
-        recognizedTokens: const [],
-        latencyMs: sw.elapsedMilliseconds,
-      );
-    }
-
-    Float32List speechSamples = vad.trimmedSamples!;
-    final double speechRms = preprocessor.calculateRms(speechSamples);
-    if (speechRms < 0.0015) {
-      sw.stop();
-      return PronunciationAssessment(
-        targetWord: targetWord.id,
-        targetWordArabic: targetWord.wordArabic,
-        recognizedTranscript: '',
-        overallScore: 0.0,
-        stars: 0,
-        errorType: AssessmentErrorType.poorAudioQuality,
-        clinicalErrorName:
-            'صوت ضعيف جداً (Weak Audio RMS=${speechRms.toStringAsFixed(5)})',
-        targetPhoneme: targetWord.targetPhoneme,
-        alignments: _deletedAlignments(targetWord),
-        recognizedPhonemes: const [],
-        yasserFeedbackMessage:
-            'الصوت منخفض جداً.. قرّب شوية من المايك وقول الكلمة بصوت أوضح!',
-        yasserPose: 'thinking',
-        latencyMs: sw.elapsedMilliseconds,
-        passed: false,
-        pipelineStageFailed: 'WeakSignalCheck',
-        diagnosticError:
-            'Trimmed speech RMS ${speechRms.toStringAsFixed(5)} below minimum gate 0.0015.',
-      );
-    }
-    if (speechRms < 0.05) {
-      speechSamples = preprocessor.normalizePeak(
-        speechSamples,
-        targetPeak: 0.7,
-      );
-    }
-
-    // 3. Neural Speech Enhancement (GTCRN) or explicit/clean bypass
-    // Ablation proved GTCRN improves heavy noise (SNR <= 14 dB) while attenuating clean consonants above 15 dB.
-    final bool prevDenoiseEnabled = denoiserEngine.enabled;
-    final bool enableDenoise =
-        overrideDenoise ?? (prevDenoiseEnabled && rawSnr < 14.0);
-    denoiserEngine.enabled = enableDenoise;
-    late final DenoiseResult denoise;
-    try {
-      denoise = denoiserEngine.process(speechSamples);
-    } finally {
-      denoiserEngine.enabled = prevDenoiseEnabled;
-    }
-    if (!denoise.hasValidAudio) {
-      sw.stop();
-      return _systemFailure(
-        word: targetWord,
-        errorType: denoiserEngine.isNativeAvailable
-            ? AssessmentErrorType.inferenceFailed
-            : AssessmentErrorType.modelInitFailed,
-        clinicalName: 'فشل عزل الضوضاء العصبي (GTCRN Error)',
-        stage: 'GTCRNDenoiser',
-        detail: denoise.errorMessage ?? 'GTCRN failed without details.',
-        userMessage: 'تعذّر معالجة عزل الضوضاء: ${denoise.errorMessage}',
-        latencyMs: sw.elapsedMilliseconds,
-      );
-    }
-
-    final Float32List finalSamples = denoise.processedSamples;
 
     // 4. Genuine Blind Acoustic Phoneme Recognition (Wav2Vec2-eSpeak, ZERO TARGET LEAKAGE)
-    final bool phonemeReady =
-        phonemeEngine.isNativeAvailable ||
-        (useBackgroundWorker && (_worker?.isReady ?? false));
+    final bool phonemeReady = remote != null || isPhonemeRecognitionReady;
     if (!phonemeReady) {
       sw.stop();
       return _systemFailure(
@@ -422,7 +398,7 @@ class PronunciationRepository {
     }
 
     final PhonemeRecognitionResult phonemeResult =
-        await _recognizePhonemesOffUiIfReady(finalSamples);
+        remote ?? await _recognizePhonemesOffUiIfReady(frontEnd.samples!);
     sw.stop();
 
     if (phonemeResult.hasError) {
@@ -579,6 +555,44 @@ class PronunciationRepository {
       isValidAudio: stageErr == null,
       errorMessage: stageErr,
     );
+  }
+
+  /// Runs WAV decode → VAD → GTCRN (and Wav2Vec2) inside the AI worker when it
+  /// hosts the speech front end, otherwise runs the same front end here.
+  ///
+  /// The second value is the worker's phoneme result; it is null when the front
+  /// end ran on this isolate, and the caller then runs phoneme recognition.
+  Future<(SpeechFrontEndResult, PhonemeRecognitionResult?)> _runSpeechPipeline({
+    required Uint8List rawAudioBytes,
+    required SpeechPipelineMode mode,
+    bool? overrideDenoise,
+  }) async {
+    final worker = _worker;
+    if (useBackgroundWorker && worker != null && worker.isFrontEndReady) {
+      final remote = await worker.runSpeechPipeline(
+        rawAudioBytes: rawAudioBytes,
+        mode: mode,
+        denoiseEnabled: denoiserEngine.enabled,
+        denoiserMode: denoiserEngine.mode,
+        overrideDenoise: overrideDenoise,
+      );
+      if (remote != null) return remote;
+    }
+    final SpeechFrontEndResult local = mode == SpeechPipelineMode.evaluation
+        ? SpeechFrontEnd.runEvaluation(
+            rawAudioBytes: rawAudioBytes,
+            preprocessor: preprocessor,
+            vadEngine: vadEngine,
+            denoiserEngine: denoiserEngine,
+            overrideDenoise: overrideDenoise,
+          )
+        : SpeechFrontEnd.runObservation(
+            rawAudioBytes: rawAudioBytes,
+            preprocessor: preprocessor,
+            vadEngine: vadEngine,
+            denoiserEngine: denoiserEngine,
+          );
+    return (local, null);
   }
 
   Future<PhonemeRecognitionResult> _recognizePhonemesOffUiIfReady(
@@ -1074,82 +1088,57 @@ class PronunciationRepository {
       );
     }
 
-    late final PreprocessedAudio audio;
-    try {
-      audio = preprocessor.preprocessWav(
-        rawAudioBytes,
-        targetSampleRate: 16000,
-      );
-    } on InvalidAudioFormatException catch (e) {
-      sw.stop();
-      return BlindAcousticObservation(
-        speechDetected: false,
-        speechDurationMs: 0,
-        latencyMs: sw.elapsedMilliseconds,
-        errorMessage: e.message,
-      );
-    }
-
-    Float32List samples = preprocessor.removeDcOffset(audio.samples);
-    if (preprocessor.calculatePeak(samples) < 0.002) {
-      sw.stop();
-      return BlindAcousticObservation(
-        speechDetected: false,
-        speechDurationMs: 0,
-        latencyMs: sw.elapsedMilliseconds,
-      );
-    }
-    if (!vadEngine.isNativeAvailable) {
-      sw.stop();
-      return BlindAcousticObservation(
-        speechDetected: false,
-        speechDurationMs: 0,
-        latencyMs: sw.elapsedMilliseconds,
-        errorMessage: vadEngine.lastError ?? 'VAD غير متاح',
-      );
-    }
-
-    final VadAnalysisResult vad = vadEngine.analyzeForShortPhoneme(samples);
-    if (!vad.speechDetected ||
-        vad.trimmedSamples == null ||
-        vad.trimmedSamples!.isEmpty) {
-      sw.stop();
-      return BlindAcousticObservation(
-        speechDetected: false,
-        speechDurationMs: 0,
-        latencyMs: sw.elapsedMilliseconds,
-      );
-    }
-
-    Float32List activeSamples = vad.trimmedSamples!;
-    final double rawSnr = preprocessor.estimateSnrDb(samples);
-    final double rms = preprocessor.calculateRms(activeSamples);
-    if (rms < 0.05 && rms >= 0.0015) {
-      activeSamples = preprocessor.normalizePeak(
-        activeSamples,
-        targetPeak: 0.7,
-      );
-    }
-
-    final bool prevDenoise = denoiserEngine.enabled;
-    denoiserEngine.enabled = prevDenoise && rawSnr < 14.0;
-    try {
-      final denoise = denoiserEngine.process(activeSamples);
-      if (denoise.hasValidAudio) {
-        activeSamples = denoise.processedSamples;
-      }
-    } finally {
-      denoiserEngine.enabled = prevDenoise;
-    }
-
-    final PhonemeRecognitionResult res = await _recognizePhonemesOffUiIfReady(
-      activeSamples,
+    final (
+      SpeechFrontEndResult frontEnd,
+      PhonemeRecognitionResult? remote,
+    ) = await _runSpeechPipeline(
+      rawAudioBytes: rawAudioBytes,
+      mode: SpeechPipelineMode.observation,
     );
+
+    switch (frontEnd.outcome) {
+      case SpeechFrontEndOutcome.ok:
+        break;
+      case SpeechFrontEndOutcome.invalidFormat:
+        sw.stop();
+        return BlindAcousticObservation(
+          speechDetected: false,
+          speechDurationMs: 0,
+          latencyMs: sw.elapsedMilliseconds,
+          errorMessage: frontEnd.detail,
+        );
+      case SpeechFrontEndOutcome.vadUnavailable:
+        sw.stop();
+        return BlindAcousticObservation(
+          speechDetected: false,
+          speechDurationMs: 0,
+          latencyMs: sw.elapsedMilliseconds,
+          errorMessage: frontEnd.detail ?? 'VAD غير متاح',
+        );
+      case SpeechFrontEndOutcome.digitalSilence:
+      case SpeechFrontEndOutcome.noSpeech:
+      case SpeechFrontEndOutcome.distorted:
+      case SpeechFrontEndOutcome.vadError:
+      case SpeechFrontEndOutcome.weakSignal:
+      case SpeechFrontEndOutcome.denoiseFailed:
+        // Observation only reports silence/no-speech; the other outcomes are
+        // never produced by SpeechFrontEnd.runObservation.
+        sw.stop();
+        return BlindAcousticObservation(
+          speechDetected: false,
+          speechDurationMs: 0,
+          latencyMs: sw.elapsedMilliseconds,
+        );
+    }
+
+    final int vadDurationMs = frontEnd.vadDurationMs;
+    final PhonemeRecognitionResult res =
+        remote ?? await _recognizePhonemesOffUiIfReady(frontEnd.samples!);
     sw.stop();
     if (res.hasError) {
       return BlindAcousticObservation(
         speechDetected: true,
-        speechDurationMs: vad.durationMs,
+        speechDurationMs: vadDurationMs,
         latencyMs: sw.elapsedMilliseconds,
         errorMessage: res.errorMessage,
       );
@@ -1157,9 +1146,7 @@ class PronunciationRepository {
 
     return BlindAcousticObservation(
       speechDetected: true,
-      speechDurationMs: vad.durationMs > 0
-          ? vad.durationMs
-          : res.audioDurationMs,
+      speechDurationMs: vadDurationMs > 0 ? vadDurationMs : res.audioDurationMs,
       recognizedIpaTokens: res.tokens.map((t) => t.symbol).toList(),
       averageConfidence: res.averageConfidence,
       latencyMs: sw.elapsedMilliseconds,

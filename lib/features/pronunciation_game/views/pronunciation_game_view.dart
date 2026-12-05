@@ -10,6 +10,7 @@ import '../../../app/dependency_injection/service_locator.dart';
 import '../../../core/ai/models/pronunciation_assessment.dart';
 import '../../../core/ai/models/vocabulary_word.dart';
 import '../../../core/animation/yasser/yasser_animation_state.dart';
+import '../../../core/animation/yasser/yasser_viseme.dart';
 import '../../../core/audio/yasser_audio_coordinator.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -116,6 +117,15 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
             children: [
               BlocConsumer<PronunciationGameCubit, PronunciationGameState>(
                 listenWhen: (prev, curr) => prev.status != curr.status,
+                // The mic amplitude (20 Hz while recording) and the prompt
+                // viseme are rendered by their own BlocSelectors below, so
+                // they must not rebuild the whole screen.
+                buildWhen: (prev, curr) =>
+                    prev.copyWith(
+                      liveAmplitude: curr.liveAmplitude,
+                      promptViseme: curr.promptViseme,
+                    ) !=
+                    curr,
                 listener: (context, state) {
                   if (!reduced &&
                       (state.status == GameStatus.successCelebration ||
@@ -182,50 +192,79 @@ class _PronunciationGameViewState extends State<PronunciationGameView> {
                                   SizedBox(height: 14.h),
 
                                   // Prominent Yasser & Speech Bubble
-                                  YasserSpeechFeedbackCard(
-                                    message: state.yasserMessage,
-                                    poseString: state.yasserPose,
-                                    isListening: state.isListening,
-                                    isPlayingAudioPrompt:
-                                        state.isPlayingAudioPrompt,
-                                    promptViseme: state.promptViseme,
-                                    onCharacterTap: () => context
-                                        .read<PronunciationGameCubit>()
-                                        .reactToCharacterTap(),
+                                  BlocSelector<
+                                    PronunciationGameCubit,
+                                    PronunciationGameState,
+                                    YasserViseme
+                                  >(
+                                    selector: (s) => s.promptViseme,
+                                    builder: (context, viseme) =>
+                                        YasserSpeechFeedbackCard(
+                                          message: state.yasserMessage,
+                                          poseString: state.yasserPose,
+                                          isListening: state.isListening,
+                                          isPlayingAudioPrompt:
+                                              state.isPlayingAudioPrompt,
+                                          promptViseme: viseme,
+                                          onCharacterTap: () => context
+                                              .read<PronunciationGameCubit>()
+                                              .reactToCharacterTap(),
+                                        ),
                                   ),
 
                                   SizedBox(height: 12.h),
 
                                   // Live Harmonic Microphone Activity Wave
-                                  SoundWaveformWave(
-                                    amplitude: state.liveAmplitude,
-                                    isListening: state.isListening,
+                                  BlocSelector<
+                                    PronunciationGameCubit,
+                                    PronunciationGameState,
+                                    double
+                                  >(
+                                    selector: (s) => s.liveAmplitude,
+                                    builder: (context, amplitude) =>
+                                        SoundWaveformWave(
+                                          amplitude: amplitude,
+                                          isListening: state.isListening,
+                                        ),
                                   ),
 
                                   SizedBox(height: 12.h),
 
                                   // Tactile Squircle Recording Orb
-                                  YasserRecordingButton(
-                                    state: _orbStateFor(state),
-                                    liveAmplitude: state.liveAmplitude,
-                                    statusLabel: _micStatusLabel(state),
-                                    onTap:
-                                        state.status == GameStatus.evaluating ||
-                                            state.status ==
-                                                GameStatus.preparingRecording ||
-                                            state.isPlayingAudioPrompt ||
-                                            state.status ==
-                                                GameStatus.preparingPrompt
-                                        ? null
-                                        : () {
-                                            final cubit = context
-                                                .read<PronunciationGameCubit>();
-                                            if (state.isListening) {
-                                              cubit.stopListeningAndEvaluate();
-                                            } else {
-                                              cubit.startListening();
-                                            }
-                                          },
+                                  BlocSelector<
+                                    PronunciationGameCubit,
+                                    PronunciationGameState,
+                                    double
+                                  >(
+                                    selector: (s) => s.liveAmplitude,
+                                    builder: (context, amplitude) =>
+                                        YasserRecordingButton(
+                                          state: _orbStateFor(state),
+                                          liveAmplitude: amplitude,
+                                          statusLabel: _micStatusLabel(state),
+                                          onTap:
+                                              state.status ==
+                                                      GameStatus.evaluating ||
+                                                  state.status ==
+                                                      GameStatus
+                                                          .preparingRecording ||
+                                                  state.isPlayingAudioPrompt ||
+                                                  state.status ==
+                                                      GameStatus.preparingPrompt
+                                              ? null
+                                              : () {
+                                                  final cubit = context
+                                                      .read<
+                                                        PronunciationGameCubit
+                                                      >();
+                                                  if (state.isListening) {
+                                                    cubit
+                                                        .stopListeningAndEvaluate();
+                                                  } else {
+                                                    cubit.startListening();
+                                                  }
+                                                },
+                                        ),
                                   ),
 
                                   SizedBox(height: 18.h),

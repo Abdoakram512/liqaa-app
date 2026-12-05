@@ -44,10 +44,13 @@ class SpecialistCubit extends Cubit<SpecialistState> {
       final assignments = results[3] as List<SpecialistActivityAssignment>;
       final assessments = results[4] as List<AssessmentRecord>;
 
-      final Map<String, List<SpecialistNoteEntry>> notesMap = {};
-      for (final c in cases) {
-        notesMap[c.id] = await _repository.getNotes(c.id);
-      }
+      // Fetch every case's notes concurrently instead of one round trip at a time.
+      final notesPerCase = await Future.wait(
+        cases.map((c) => _repository.getNotes(c.id)),
+      );
+      final Map<String, List<SpecialistNoteEntry>> notesMap = {
+        for (int i = 0; i < cases.length; i++) cases[i].id: notesPerCase[i],
+      };
 
       if (isClosed) return;
       emit(
