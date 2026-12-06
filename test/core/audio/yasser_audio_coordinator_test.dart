@@ -16,6 +16,8 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(AssetSource('fallback.wav'));
+    registerFallbackValue(ReleaseMode.stop);
+    registerFallbackValue(AudioContext());
   });
 
   group('YasserHarmonicSfxSynthesizer', () {
@@ -55,10 +57,13 @@ void main() {
       ).thenAnswer((_) => stateController.stream);
       when(() => voicePlayer.stop()).thenAnswer((_) async {});
       when(() => voicePlayer.dispose()).thenAnswer((_) async {});
+      when(() => voicePlayer.setReleaseMode(any())).thenAnswer((_) async {});
+      when(() => voicePlayer.setAudioContext(any())).thenAnswer((_) async {});
       when(() => voicePlayer.state).thenReturn(PlayerState.playing);
 
       when(() => sfxPlayer.stop()).thenAnswer((_) async {});
       when(() => sfxPlayer.play(any())).thenAnswer((_) async {});
+      when(() => sfxPlayer.setAudioContext(any())).thenAnswer((_) async {});
       when(() => sfxPlayer.dispose()).thenAnswer((_) async {});
     });
 
@@ -134,6 +139,59 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         expect(coordinator.isPlayingVoice, isFalse);
         expect(coordinator.visemeNotifier.value, equals(YasserViseme.rest));
+
+        await coordinator.dispose();
+      },
+    );
+
+    test(
+      'plays onboarding and splash prompts repeatedly even when Android player state lags asynchronously',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        when(() => voicePlayer.state).thenReturn(PlayerState.stopped);
+        final playedAssets = <String>[];
+        when(() => voicePlayer.play(any())).thenAnswer((inv) async {
+          final src = inv.positionalArguments.first as AssetSource;
+          playedAssets.add(src.path);
+        });
+
+        final coordinator = YasserAudioCoordinator(
+          prefs: prefs,
+          voicePlayer: voicePlayer,
+          sfxPlayer: sfxPlayer,
+          observeAppLifecycle: false,
+        );
+
+        await coordinator.playLineOrFallback(
+          scriptId: 'paps2_welcome_scale',
+          arabicText: 'أهلاً بيك',
+        );
+        await coordinator.playLineOrFallback(
+          scriptId: 'onboarding_paps_welcome',
+          arabicText: 'أهلاً بيكم',
+        );
+        await coordinator.playLineOrFallback(
+          scriptId: 'onboarding_paps_explore',
+          arabicText: 'هنتعرف سوا',
+        );
+        await coordinator.playLineOrFallback(
+          scriptId: 'onboarding_paps_ready',
+          arabicText: 'جاهزين نبدأ',
+        );
+        // Replaying the first clip must still succeed without falling back to chime-only
+        await coordinator.playLineOrFallback(
+          scriptId: 'onboarding_paps_welcome',
+          arabicText: 'أهلاً بيكم',
+        );
+
+        expect(playedAssets, [
+          'pronunciation/prompts/paps01.wav',
+          'pronunciation/prompts/ob_paps01.wav',
+          'pronunciation/prompts/ob_paps02.wav',
+          'pronunciation/prompts/ob_paps03.wav',
+          'pronunciation/prompts/ob_paps01.wav',
+        ]);
+        verifyNever(() => sfxPlayer.play(any()));
 
         await coordinator.dispose();
       },

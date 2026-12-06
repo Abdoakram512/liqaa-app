@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../app/dependency_injection/service_locator.dart';
 import '../../../../core/animation/yasser/yasser_animation_state.dart';
+import '../../../../core/audio/yasser_audio_coordinator.dart';
 import '../../../../core/constants/asset_paths.dart';
 import '../../../../core/constants/scale_info.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -23,6 +25,23 @@ class SplashContent extends StatefulWidget {
 
 class _SplashContentState extends State<SplashContent> {
   bool _precached = false;
+  bool _greetingPlayed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _greetingPlayed) return;
+      _greetingPlayed = true;
+      if (sl.isRegistered<YasserAudioCoordinator>()) {
+        sl<YasserAudioCoordinator>().playLineOrFallback(
+          scriptId: 'paps2_welcome_scale',
+          arabicText:
+              'أهلاً بيك في مقياس الوعي الصوتي المصوّر! أنا ياسر، يلا نبدأ رحلتنا سوا!',
+        );
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {

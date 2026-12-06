@@ -31,7 +31,6 @@ class OnboardingPageItem extends StatefulWidget {
 
 class _OnboardingPageItemState extends State<OnboardingPageItem> {
   bool _interacted = false;
-  bool _narratedOnce = false;
 
   (String scriptId, String arabicText) get _narrationSpec {
     return switch (widget.item.environment) {
@@ -48,44 +47,6 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
         'جاهزين نبدأ رحلتنا الجميلة؟ يلا بينا نكتشف عالم الأصوات سوا بكل حب وتشجيع!',
       ),
     };
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isActive) {
-      _scheduleChapterNarration();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant OnboardingPageItem oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isActive && widget.isActive) {
-      _narratedOnce = false;
-      _scheduleChapterNarration();
-    } else if (oldWidget.isActive && !widget.isActive) {
-      if (sl.isRegistered<YasserAudioCoordinator>()) {
-        sl<YasserAudioCoordinator>().stopVoice();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    if (widget.isActive && sl.isRegistered<YasserAudioCoordinator>()) {
-      sl<YasserAudioCoordinator>().stopVoice();
-    }
-    super.dispose();
-  }
-
-  void _scheduleChapterNarration() {
-    if (_narratedOnce || !sl.isRegistered<YasserAudioCoordinator>()) return;
-    _narratedOnce = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.isActive) return;
-      _playChapterNarration();
-    });
   }
 
   Future<void> _playChapterNarration() async {

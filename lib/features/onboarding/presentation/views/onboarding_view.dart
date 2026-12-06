@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/dependency_injection/service_locator.dart';
+import '../../../../core/audio/yasser_audio_coordinator.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/yasser_design_tokens.dart';
 import '../../../../core/widgets/phonological_background.dart';
@@ -23,6 +24,7 @@ class OnboardingView extends StatefulWidget {
 class _OnboardingViewState extends State<OnboardingView> {
   late final PageController _pageController;
   int? _settledPage = 0;
+  int? _lastNarratedPage;
   double _pageProgress = 0.0;
 
   @override
@@ -34,13 +36,45 @@ class _OnboardingViewState extends State<OnboardingView> {
       onDetach: (position) =>
           position.isScrollingNotifier.removeListener(_updateSettledPage),
     )..addListener(_handlePageScroll);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _narratePage(0);
+    });
   }
 
   @override
   void dispose() {
+    if (sl.isRegistered<YasserAudioCoordinator>()) {
+      sl<YasserAudioCoordinator>().stopVoice();
+    }
     _pageController.removeListener(_handlePageScroll);
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _narratePage(int pageIndex) {
+    if (_lastNarratedPage == pageIndex) return;
+    _lastNarratedPage = pageIndex;
+    if (!sl.isRegistered<YasserAudioCoordinator>()) return;
+    final (scriptId, arabicText) = switch (pageIndex) {
+      0 => (
+        'onboarding_paps_welcome',
+        'أهلاً بيكم! أنا ياسر، ومعاكم النهارده في مقياس الوعي الصوتي المصور، من إعداد الأستاذ الدكتور عادل عبدالله محمد.',
+      ),
+      1 => (
+        'onboarding_paps_explore',
+        'هنتعرف سوا على الأصوات والكلمات بصور جميلة وألعاب لطيفة، ومن غير أي توتر أو ضغط!',
+      ),
+      _ => (
+        'onboarding_paps_ready',
+        'جاهزين نبدأ رحلتنا الجميلة؟ يلا بينا نكتشف عالم الأصوات سوا بكل حب وتشجيع!',
+      ),
+    };
+    sl<YasserAudioCoordinator>().playLineOrFallback(
+      scriptId: scriptId,
+      arabicText: arabicText,
+    );
   }
 
   void _handlePageScroll() {
@@ -59,6 +93,9 @@ class _OnboardingViewState extends State<OnboardingView> {
         : _pageController.page?.round();
     if (next != _settledPage && mounted) {
       setState(() => _settledPage = next);
+      if (next != null) {
+        _narratePage(next);
+      }
     }
   }
 
@@ -134,7 +171,10 @@ class _OnboardingViewState extends State<OnboardingView> {
                         controller: _pageController,
                         itemCount: state.totalPages,
                         physics: const BouncingScrollPhysics(),
-                        onPageChanged: cubit.onPageChanged,
+                        onPageChanged: (index) {
+                          cubit.onPageChanged(index);
+                          _narratePage(index);
+                        },
                         itemBuilder: (context, index) {
                           final parallax = (_pageProgress - index).clamp(
                             -1.0,

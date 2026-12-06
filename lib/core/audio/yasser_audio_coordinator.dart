@@ -68,7 +68,10 @@ class YasserAudioCoordinator extends ChangeNotifier
   bool _hapticsEnabled = true;
   bool _isRecordingActive = false;
   bool _isPlayingVoice = false;
+  bool _isStartingVoice = false;
   bool _disposed = false;
+  int _voiceGeneration = 0;
+  Future<void>? _audioContextReady;
 
   YasserPrompt? _activePrompt;
   StreamSubscription<Duration>? _positionSub;
@@ -93,7 +96,7 @@ class YasserAudioCoordinator extends ChangeNotifier
     _sfxEnabled = _prefs?.getBool(prefSfxEnabled) ?? true;
     _hapticsEnabled = _prefs?.getBool(prefHapticsEnabled) ?? true;
 
-    _configureNonBlockingAudioContexts();
+    _audioContextReady = _configureNonBlockingAudioContexts();
     _syncGlobalUiFeedback();
     _bindVoiceStreams();
 
@@ -102,38 +105,35 @@ class YasserAudioCoordinator extends ChangeNotifier
     }
   }
 
-  void _configureNonBlockingAudioContexts() {
+  Future<void> _configureNonBlockingAudioContexts() async {
     final sfxPlayer = _sfxPlayer;
     final voicePlayer = _voicePlayer;
     if (!_enablePlatformAudio) return;
     try {
       // UI chimes must NEVER grab Android AudioFocus away from AudioRecord.
       if (sfxPlayer != null) {
-        unawaited(
-          sfxPlayer.setAudioContext(
-            AudioContext(
-              android: const AudioContextAndroid(
-                isSpeakerphoneOn: false,
-                stayAwake: false,
-                contentType: AndroidContentType.sonification,
-                usageType: AndroidUsageType.assistanceSonification,
-                audioFocus: AndroidAudioFocus.none,
-              ),
+        await sfxPlayer.setAudioContext(
+          AudioContext(
+            android: const AudioContextAndroid(
+              isSpeakerphoneOn: false,
+              stayAwake: false,
+              contentType: AndroidContentType.sonification,
+              usageType: AndroidUsageType.assistanceSonification,
+              audioFocus: AndroidAudioFocus.none,
             ),
           ),
         );
       }
       if (voicePlayer != null) {
-        unawaited(
-          voicePlayer.setAudioContext(
-            AudioContext(
-              android: const AudioContextAndroid(
-                isSpeakerphoneOn: false,
-                stayAwake: false,
-                contentType: AndroidContentType.speech,
-                usageType: AndroidUsageType.assistant,
-                audioFocus: AndroidAudioFocus.gainTransientMayDuck,
-              ),
+        await voicePlayer.setReleaseMode(ReleaseMode.stop);
+        await voicePlayer.setAudioContext(
+          AudioContext(
+            android: const AudioContextAndroid(
+              isSpeakerphoneOn: false,
+              stayAwake: false,
+              contentType: AndroidContentType.speech,
+              usageType: AndroidUsageType.assistant,
+              audioFocus: AndroidAudioFocus.gainTransientMayDuck,
             ),
           ),
         );
@@ -181,7 +181,8 @@ class YasserAudioCoordinator extends ChangeNotifier
           _isPlayingVoice = true;
           notifyListeners();
         }
-      } else if (_isPlayingVoice || state == PlayerState.completed) {
+      } else if (!_isStartingVoice &&
+          (_isPlayingVoice || state == PlayerState.completed)) {
         _resetVoiceState();
       }
     });
@@ -234,37 +235,58 @@ class YasserAudioCoordinator extends ChangeNotifier
     }
   }
 
-  /// Plays a bundled word prompt (`kora.wav`, `samaka.wav`) with cue-driven
-  /// visemes, respecting `voiceEnabled` and `_isRecordingActive`.
+  /// Plays a bundled WAV prompt with cue-driven visemes, respecting
+  /// `voiceEnabled`, `_isRecordingActive`, and serialized playback generations
+  /// so rapid page transitions or repeated plays never drop audio on Android.
   Future<bool> playWordPrompt(YasserPrompt prompt) async {
     if (_disposed || !_voiceEnabled || _isRecordingActive) {
       return false;
     }
-    await stopVoice();
-    _activePrompt = prompt;
+    final int gen = ++_voiceGeneration;
     final vp = _voicePlayer;
     if (!_enablePlatformAudio || vp == null) {
       return false;
     }
 
     try {
-      await vp.play(AssetSource(prompt.assetPath));
-      if (_disposed || _isRecordingActive) {
-        await _safeStopPlayer(vp);
-        _resetVoiceState();
-        return false;
-      }
-      if (vp.state == PlayerState.playing) {
-        _isPlayingVoice = true;
-        notifyListeners();
-        return true;
-      } else {
-        _resetVoiceState();
-        return false;
-      }
-    } catch (_) {
-      _resetVoiceState();
+      await _audioContextReady;
+    } catch (_) {}
+
+    if (_disposed || _isRecordingActive || gen != _voiceGeneration) {
       return false;
+    }
+
+    // Only stop when actively playing/paused to avoid Android MediaPlayer
+    // reset quirks on already-completed/stopped players.
+    if (_isPlayingVoice ||
+        vp.state == PlayerState.playing ||
+        vp.state == PlayerState.paused) {
+      await _safeStopPlayer(vp);
+    }
+    if (_disposed || _isRecordingActive || gen != _voiceGeneration) {
+      return false;
+    }
+
+    _activePrompt = prompt;
+    _isStartingVoice = true;
+    try {
+      await vp.play(AssetSource(prompt.assetPath));
+      if (_disposed || _isRecordingActive || gen != _voiceGeneration) {
+        await _safeStopPlayer(vp);
+        if (gen == _voiceGeneration) _resetVoiceState();
+        return false;
+      }
+      // On Android audioplayers 6.x, `vp.state` updates asynchronously via
+      // platform channel events shortly after `vp.play()` resolves; do not
+      // treat a lagging `stopped`/`completed` snapshot as playback failure.
+      _isPlayingVoice = true;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      if (gen == _voiceGeneration) _resetVoiceState();
+      return false;
+    } finally {
+      _isStartingVoice = false;
     }
   }
 
@@ -354,11 +376,13 @@ class YasserAudioCoordinator extends ChangeNotifier
   }
 
   Future<void> stopVoice() async {
+    _voiceGeneration++;
     await _safeStopPlayer(_voicePlayer);
     _resetVoiceState();
   }
 
   Future<void> stopAllAudio() async {
+    _voiceGeneration++;
     await Future.wait([
       _safeStopPlayer(_voicePlayer),
       _safeStopPlayer(_sfxPlayer),
