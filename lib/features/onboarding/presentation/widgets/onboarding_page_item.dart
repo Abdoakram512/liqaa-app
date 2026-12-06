@@ -122,30 +122,20 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
         final bool isCompactHeight = constraints.maxHeight < 520;
 
         return Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24.w),
+          padding: EdgeInsets.symmetric(horizontal: 20.w),
           child: Column(
             children: [
               Expanded(
                 flex: isCompactHeight ? 5 : 6,
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    child: SizedBox(
-                      width: 340,
-                      height: 360,
-                      child: OnboardingCharacterScene(
-                        item: item,
-                        isActive: widget.isActive,
-                        parallaxOffset: widget.parallaxOffset,
-                      ),
-                    ),
-                  ),
+                child: OnboardingCharacterScene(
+                  item: item,
+                  isActive: widget.isActive,
+                  parallaxOffset: widget.parallaxOffset,
                 ),
               ),
-              SizedBox(height: 12.h),
+              SizedBox(height: 10.h),
               Expanded(
-                flex: 4,
+                flex: isCompactHeight ? 5 : 4,
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
@@ -155,26 +145,26 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
                       physics: const BouncingScrollPhysics(),
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: AppColors.surface.withValues(alpha: 0.90),
+                          color: AppColors.surface.withValues(alpha: 0.94),
                           shape: YasserShapes.squircle(
                             AppSpacing.radiusL,
                             side: const BorderSide(
                               color: AppColors.borderSoft,
-                              width: 1.4,
+                              width: 1.3,
                             ),
                           ),
                           shadows: const [
                             BoxShadow(
                               color: AppColors.shadowWarm,
-                              blurRadius: 16,
-                              offset: Offset(0, 6),
+                              blurRadius: 14,
+                              offset: Offset(0, 5),
                             ),
                           ],
                         ),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: 20.w,
-                            vertical: 16.h,
+                            horizontal: 18.w,
+                            vertical: 14.h,
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -186,8 +176,8 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
                                 ),
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: 14.w,
-                                    vertical: 5.h,
+                                    horizontal: 12.w,
+                                    vertical: 4.h,
                                   ),
                                   child: Text(
                                     item.badgeKey.tr(),
@@ -200,14 +190,15 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
                                   ),
                                 ),
                               ),
-                              SizedBox(height: 10.h),
+                              SizedBox(height: 8.h),
                               () {
                                 final titleWidget = Text(
                                   item.titleKey.tr(),
                                   textAlign: TextAlign.center,
                                   style: AppTextStyles.headlineLarge.copyWith(
                                     color: AppColors.textPrimary,
-                                    fontSize: 21.sp,
+                                    fontSize: 19.sp,
+                                    height: 1.3,
                                   ),
                                 );
                                 if (reduced) return titleWidget;
@@ -215,13 +206,14 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
                                     .animate(key: ValueKey('title_${item.id}'))
                                     .fadeIn(duration: 280.ms);
                               }(),
-                              SizedBox(height: 8.h),
+                              SizedBox(height: 6.h),
                               () {
                                 final descWidget = Text(
                                   item.subtitleKey.tr(),
                                   textAlign: TextAlign.center,
                                   style: AppTextStyles.bodyMedium.copyWith(
                                     color: AppColors.textSecondary,
+                                    height: 1.45,
                                   ),
                                 );
                                 if (reduced) return descWidget;
@@ -241,7 +233,7 @@ class _OnboardingPageItemState extends State<OnboardingPageItem> {
                                                     .celebrationLaunch
                                             ? 'flower'
                                             : 'star'),
-                                  size: 20,
+                                  size: 18,
                                 ),
                                 label: Text(
                                   _interacted

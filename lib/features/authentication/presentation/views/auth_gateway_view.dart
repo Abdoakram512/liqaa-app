@@ -16,10 +16,10 @@ import '../../../../core/widgets/secondary_button.dart';
 import '../../../../core/widgets/yasser_buttons.dart';
 import '../../../../core/widgets/yasser_character.dart';
 import '../../../../core/widgets/yasser_speech_bubble.dart';
-import '../../../../core/widgets/yasser_surface_card.dart';
 
 /// Welcoming interactive Gateway Portal where Yasser invites Children, Parents,
-/// and Speech Specialists into their respective experiences.
+/// and Speech Specialists to sign in or create an account directly into their
+/// unified experience.
 class AuthGatewayView extends StatelessWidget {
   const AuthGatewayView({super.key});
 
@@ -37,7 +37,7 @@ class AuthGatewayView extends StatelessWidget {
                 maxWidth: AppSpacing.maxFormWidth + 32,
               ),
               child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 14.h),
+                padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 18.h),
                 child: Column(
                   children: [
                     // Top Platform Identity Pill
@@ -87,37 +87,41 @@ class AuthGatewayView extends StatelessWidget {
                       ),
                     ),
 
-                    SizedBox(height: 16.h),
+                    SizedBox(height: 18.h),
 
-                    // Hero-Linked Yasser Stage
-                    Stack(
+                    // Clean, Proportioned Hero-Linked Yasser Stage
+                    Container(
+                      width: 215.w.clamp(180.0, 240.0),
+                      height: 225.h.clamp(190.0, 250.0),
                       alignment: Alignment.bottomCenter,
-                      children: [
-                        Container(
-                          width: 220.w.clamp(180.0, 260.0),
-                          height: 205.h.clamp(170.0, 240.0),
-                          decoration: ShapeDecoration(
-                            color: AppColors.primaryContainer.withValues(
-                              alpha: 0.62,
-                            ),
-                            shape: YasserShapes.squircle(52),
+                      padding: const EdgeInsets.only(top: 10, bottom: 6),
+                      decoration: ShapeDecoration(
+                        color: AppColors.primaryContainer.withValues(
+                          alpha: 0.62,
+                        ),
+                        shape: YasserShapes.squircle(
+                          48,
+                          side: BorderSide(
+                            color: AppColors.primary.withValues(alpha: 0.22),
+                            width: 1.5,
                           ),
                         ),
-                        Hero(
-                          tag: 'yasser_primary_stage_hero',
-                          child: YasserCharacter(
-                            state: YasserAnimationState.greeting,
-                            width: 232.w.clamp(185.0, 265.0),
-                            height: 280.h.clamp(220.0, 315.0),
-                            heroTag: 'yasser_auth_gateway',
-                          ),
+                      ),
+                      child: Hero(
+                        tag: 'yasser_primary_stage_hero',
+                        child: YasserCharacter(
+                          state: YasserAnimationState.greeting,
+                          width: 182.w.clamp(155.0, 205.0),
+                          height: 205.h.clamp(172.0, 232.0),
+                          heroTag: 'yasser_auth_gateway',
+                          showShadow: true,
                         ),
-                      ],
-                    ).animate(target: reduced ? 0 : 1).fadeIn(duration: 450.ms),
+                      ),
+                    ).animate(target: reduced ? 0 : 1).fadeIn(duration: 420.ms),
 
-                    SizedBox(height: 10.h),
+                    SizedBox(height: 12.h),
 
-                    // Hand-Crafted Speech Bubble Greeting
+                    // Hand-Crafted Speech Bubble Pointing Directly to Yasser
                     YasserSpeechBubble(
                       tailDirection: SpeechBubbleTailDirection.top,
                       child: Column(
@@ -132,19 +136,20 @@ class AuthGatewayView extends StatelessWidget {
                           ),
                           SizedBox(height: 6.h),
                           Text(
-                            'اختر حسابك لنبدأ مغامرة نطق الحروف والكلمات أو متابعة تقدم الأبطال في الجلسات.',
+                            'سجّل دخولك للبدء فورًا — حساب الطفل يفتح عالم ياسر مباشرةً، وحساب الأخصائي يفتح لوحة الحالات والتقييم.',
                             textAlign: TextAlign.center,
                             style: AppTextStyles.bodyMedium.copyWith(
                               color: AppColors.textSecondary,
+                              height: 1.45,
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                    SizedBox(height: 20.h),
+                    SizedBox(height: 22.h),
 
-                    // Primary & Secondary Account Actions
+                    // Direct Unified Account Actions
                     PrimaryButton(
                       label: 'تسجيل الدخول',
                       icon: const Icon(
@@ -160,56 +165,6 @@ class AuthGatewayView extends StatelessWidget {
                       label: 'إنشاء حساب جديد',
                       icon: const Icon(Icons.person_add_alt_1_rounded),
                       onPressed: () => context.push(AppRoutes.register),
-                    ),
-
-                    SizedBox(height: 16.h),
-
-                    // Quick Practice Entry Card
-                    YasserSurfaceCard(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 16.w,
-                        vertical: 14.h,
-                      ),
-                      onTap: () => context.push(AppRoutes.home),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: ShapeDecoration(
-                              color: AppColors.accentMintSoft,
-                              shape: YasserShapes.squircle(14),
-                            ),
-                            child: const Icon(
-                              Icons.mic_rounded,
-                              color: AppColors.accentMintDark,
-                            ),
-                          ),
-                          SizedBox(width: 12.w),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'تجربة عالم ياسر السريعة',
-                                  style: AppTextStyles.titleSmall.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  'ابدأ التدريب الصوتي مباشرة بدون انتظار',
-                                  style: AppTextStyles.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 16,
-                            color: AppColors.textSecondary,
-                          ),
-                        ],
-                      ),
                     ),
 
                     if (kDebugMode) ...[
@@ -236,16 +191,23 @@ class AuthGatewayView extends StatelessWidget {
                       ),
                     ],
 
-                    SizedBox(height: 12.h),
-                    TextButton.icon(
-                      onPressed: () => context.push(AppRoutes.about),
-                      icon: const Icon(Icons.menu_book_rounded, size: 17),
-                      label: const Text('عن المقياس والمؤلف'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => context.go(AppRoutes.onboarding),
-                      icon: const Icon(Icons.replay_rounded, size: 17),
-                      label: const Text('إعادة جولة التعرف على ياسر'),
+                    SizedBox(height: 16.h),
+                    Wrap(
+                      spacing: 8.w,
+                      runSpacing: 4.h,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => context.push(AppRoutes.about),
+                          icon: const Icon(Icons.menu_book_rounded, size: 17),
+                          label: const Text('عن المقياس والمؤلف'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => context.go(AppRoutes.onboarding),
+                          icon: const Icon(Icons.replay_rounded, size: 17),
+                          label: const Text('إعادة الجولة التعريفية'),
+                        ),
+                      ],
                     ),
                   ],
                 ),

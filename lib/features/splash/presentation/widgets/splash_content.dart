@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -12,10 +10,10 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/yasser_design_tokens.dart';
 import '../../../../core/widgets/yasser_avatar.dart';
 import '../../../../core/widgets/yasser_character.dart';
-import '../../../../core/widgets/yasser_speech_bubble.dart';
 
-/// Opening stage: the scale's printed cover is on screen from the very first
-/// frame, followed by the author credit card and Yasser's welcome.
+/// Opening stage: balanced, overlap-free presentation of the printed PAPS-II
+/// scale cover alongside Yasser, followed by the scale title, author credit,
+/// and a clean loading greeting pill.
 class SplashContent extends StatefulWidget {
   const SplashContent({super.key});
 
@@ -40,106 +38,208 @@ class _SplashContentState extends State<SplashContent> {
     final bool reduced = YasserMotion.isReducedMotion(context);
     final bool animateLoops =
         YasserAvatar.enableRepeatingAnimations && !reduced;
-    final double screenH = MediaQuery.sizeOf(context).height;
-    final double coverH = (screenH * 0.40).clamp(250.0, 380.0);
-    final double coverW = coverH * (720 / 1008);
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 22.w),
-      child: Column(
-        children: [
-          SizedBox(height: 8.h),
-          // ── Cover + Yasser ────────────────────────────────────────────
-          SizedBox(
-            height: coverH + 8,
-            width: coverW + 130.w,
-            child: Stack(
-              alignment: Alignment.topCenter,
-              clipBehavior: Clip.none,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double availH = constraints.maxHeight;
+        final double availW = constraints.maxWidth;
+        final double horizontalPad = 20.w.clamp(16.0, 28.0);
+        final double innerW = (availW - horizontalPad * 2).clamp(260.0, 440.0);
+
+        // Compute side-by-side hero proportions with guaranteed non-overlap.
+        final double stageH = (availH * 0.34).clamp(185.0, 275.0);
+        final double maxCoverW = innerW * 0.50;
+        final double coverH = (maxCoverW / (720 / 1008)).clamp(150.0, stageH);
+        final double coverW = coverH * (720 / 1008);
+        const double stageGap = 14.0;
+        final double yasserW = (innerW - coverW - stageGap).clamp(96.0, 148.0);
+        final double yasserH = (coverH * 0.90).clamp(150.0, 235.0);
+
+        final content = ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: availH,
+            maxWidth: innerW + horizontalPad * 2,
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPad,
+              vertical: 16.h.clamp(12.0, 22.0),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Positioned(
-                  top: 0,
-                  child: _CoverCard(width: coverW, height: coverH),
-                ),
-                Positioned(
-                  bottom: -6,
-                  left: 0,
-                  child: Hero(
-                    tag: 'yasser_primary_stage_hero',
-                    child: YasserCharacter(
-                      state: YasserAnimationState.greeting,
-                      height: (coverH * 0.62).clamp(150.0, 220.0),
-                      width: (coverH * 0.62 * 0.72).clamp(108.0, 158.0),
-                      showShadow: true,
-                      enableTapReaction: false,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: 14.h),
-          Text(
-            ScaleInfo.titleAr,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.displaySmall.copyWith(
-              color: AppColors.primaryDeep,
-              fontSize: 25.sp,
-              height: 1.25,
-            ),
-          ),
-          SizedBox(height: 2.h),
-          Text(
-            '${ScaleInfo.populationAr} • ${ScaleInfo.abbreviation}',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.labelLarge.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          SizedBox(height: 12.h),
-          const _AuthorCard(),
-          const Spacer(),
-          YasserSpeechBubble(
-            tailDirection: SpeechBubbleTailDirection.top,
-            padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 10.h),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (animateLoops) ...[
-                  const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        AppColors.primary,
+                // ── Top abbreviation badge ───────────────────────────────
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: AppColors.surface,
+                    shape: YasserShapes.squircle(
+                      AppSpacing.radiusM,
+                      side: const BorderSide(
+                        color: AppColors.borderSoft,
+                        width: 1.2,
                       ),
                     ),
                   ),
-                  SizedBox(width: 10.w),
-                ] else ...[
-                  const Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 16,
-                    color: AppColors.primary,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 6.h,
+                    ),
+                    child: Text(
+                      '${ScaleInfo.abbreviation} • ${ScaleInfo.populationAr}',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryDeep,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                  SizedBox(width: 8.w),
-                ],
-                Flexible(
-                  child: Text(
-                    'أهلاً بيك! أنا ياسر، يلا نبدأ الرحلة سوا',
-                    style: AppTextStyles.labelLarge.copyWith(
-                      color: AppColors.textPrimary,
+                ),
+
+                SizedBox(height: 14.h),
+
+                // ── Side-by-side Cover & Yasser (zero overlap) ───────────
+                Container(
+                  width: innerW,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 14.h,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: AppColors.surface.withValues(alpha: 0.72),
+                    shape: YasserShapes.squircle(
+                      AppSpacing.radiusXL,
+                      side: BorderSide(
+                        color: AppColors.primary.withValues(alpha: 0.18),
+                        width: 1.4,
+                      ),
+                    ),
+                    shadows: const [
+                      BoxShadow(
+                        color: AppColors.shadowWarm,
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _CoverCard(width: coverW, height: coverH),
+                      const SizedBox(width: stageGap),
+                      Flexible(
+                        child: Hero(
+                          tag: 'yasser_primary_stage_hero',
+                          child: YasserCharacter(
+                            state: YasserAnimationState.greeting,
+                            width: yasserW,
+                            height: yasserH,
+                            showShadow: true,
+                            enableTapReaction: false,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                SizedBox(height: 18.h),
+
+                // ── Title & Author Credit ────────────────────────────────
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      ScaleInfo.titleAr,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.displaySmall.copyWith(
+                        color: AppColors.primaryDeep,
+                        fontSize: 23.sp,
+                        height: 1.3,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 12.h),
+                    const _AuthorCard(),
+                  ],
+                ),
+
+                SizedBox(height: 16.h),
+
+                // ── Clean Bottom Greeting / Loading Pill ─────────────────
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: AppColors.surface,
+                    shape: YasserShapes.squircle(
+                      AppSpacing.radiusL,
+                      side: BorderSide(
+                        color: AppColors.primary.withValues(alpha: 0.24),
+                        width: 1.3,
+                      ),
+                    ),
+                    shadows: const [
+                      BoxShadow(
+                        color: AppColors.shadowWarm,
+                        blurRadius: 10,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 18.w,
+                      vertical: 11.h,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (animateLoops) ...[
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 10.w),
+                        ] else ...[
+                          const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 17,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 8.w),
+                        ],
+                        Flexible(
+                          child: Text(
+                            'أهلاً بيك! أنا ياسر، يلا نبدأ الرحلة سوا',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.labelLarge.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(height: 18.h),
-        ],
-      ),
+        );
+
+        return Center(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: content,
+          ),
+        );
+      },
     );
   }
 }
@@ -155,29 +255,27 @@ class _CoverCard extends StatelessWidget {
     return Semantics(
       image: true,
       label: 'غلاف دليل ${ScaleInfo.fullTitleAr}',
-      child: Transform.rotate(
-        angle: -math.pi / 180 * 1.2,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadowWarm,
-                blurRadius: 24,
-                offset: Offset(0, 12),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Image.asset(
-              AssetPaths.scaleCover,
-              width: width,
-              height: height,
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.high,
-              gaplessPlayback: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.borderSoft, width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+              color: AppColors.shadowWarm,
+              blurRadius: 18,
+              offset: Offset(0, 8),
             ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: Image.asset(
+            AssetPaths.scaleCover,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.high,
+            gaplessPlayback: true,
           ),
         ),
       ),
@@ -196,15 +294,15 @@ class _AuthorCard extends StatelessWidget {
         shape: YasserShapes.squircle(
           AppSpacing.radiusL,
           side: BorderSide(
-            color: AppColors.primary.withValues(alpha: 0.28),
-            width: 1.4,
+            color: AppColors.primary.withValues(alpha: 0.25),
+            width: 1.3,
           ),
         ),
         shadows: const [
           BoxShadow(
             color: AppColors.shadowWarm,
-            blurRadius: 12,
-            offset: Offset(0, 5),
+            blurRadius: 10,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -213,16 +311,16 @@ class _AuthorCard extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 color: AppColors.primaryContainer,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(13),
               ),
               child: const Icon(
                 Icons.workspace_premium_rounded,
                 color: AppColors.primaryDeep,
-                size: 26,
+                size: 24,
               ),
             ),
             SizedBox(width: 12.w),

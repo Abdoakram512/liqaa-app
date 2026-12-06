@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/animation/yasser/yasser_animation_state.dart';
 import '../../../../core/constants/asset_paths.dart';
@@ -10,10 +9,13 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/yasser_design_tokens.dart';
 import '../../../../core/widgets/yasser_avatar.dart';
 import '../../../../core/widgets/yasser_character.dart';
-import '../../../../core/widgets/yasser_speech_bubble.dart';
 import '../../data/models/onboarding_item_model.dart';
 
-/// Expressive organic character stage for each chapter of Yasser's onboarding story.
+/// Overlap-free expressive stage for each chapter of Yasser's onboarding story.
+///
+/// Uses explicit vertical separation between the top chapter badge and Yasser's
+/// stage, plus responsive [LayoutBuilder] sizing so decorative accents stay in
+/// outer margins and never collide with Yasser's head or body on any screen.
 class OnboardingCharacterScene extends StatelessWidget {
   final OnboardingItemModel item;
   final bool isActive;
@@ -29,295 +31,249 @@ class OnboardingCharacterScene extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool reduced = YasserMotion.isReducedMotion(context);
-    final double px = reduced ? 0.0 : parallaxOffset * 26.0;
+    final double px = reduced ? 0.0 : parallaxOffset * 14.0;
 
-    return switch (item.environment) {
-      OnboardingEnvironment.welcomeSound => _buildWelcomeScene(
-        context,
-        px,
-        reduced,
-      ),
-      OnboardingEnvironment.soundPuzzle => _buildSoundPuzzleScene(
-        context,
-        px,
-        reduced,
-      ),
-      OnboardingEnvironment.celebrationLaunch => _buildCelebrationScene(
-        context,
-        px,
-        reduced,
-      ),
-    };
-  }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double maxW = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : 340.0;
+        final double maxH = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : 340.0;
 
-  /// Chapter 1: Warm Companion Stage
-  Widget _buildWelcomeScene(BuildContext context, double px, bool reduced) {
-    return SizedBox(
-      height: 360.h,
-      width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _OnboardingStagePainter(
-                  primaryTint: AppColors.primaryContainer,
-                  accentBorder: AppColors.primary,
-                  styleIndex: 0,
-                ),
-              ),
+        final (
+          YasserAnimationState pose,
+          Color tint,
+          Color border,
+          int styleIndex,
+          Widget topBadge,
+          List<Widget> Function(double w, double h) sideAccents,
+        ) = switch (item.environment) {
+          OnboardingEnvironment.welcomeSound => (
+            YasserAnimationState.onboardingWelcome,
+            AppColors.primaryContainer,
+            AppColors.primary,
+            0,
+            _buildTopPill(
+              icon: Icons.waving_hand_rounded,
+              iconColor: AppColors.primary,
+              label: 'أهلاً بيكم! أنا ياسر',
+              borderColor: AppColors.primary.withValues(alpha: 0.28),
             ),
-          ),
-          Positioned(
-            top: 22.h,
-            right: 26.w - px * 0.7,
-            child: _buildPhonemeTile('أ', AppColors.primary, 1, reduced),
-          ),
-          Positioned(
-            top: 74.h,
-            left: 24.w + px * 0.7,
-            child: _buildPhonemeTile('ب', AppColors.secondary, 2, reduced),
-          ),
-          Positioned(
-            bottom: 42.h,
-            right: 20.w - px * 0.4,
-            child: () {
-              final bubble = YasserSpeechBubble(
-                tailDirection: SpeechBubbleTailDirection.start,
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 7.h),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.waving_hand_rounded,
-                      size: 16,
-                      color: AppColors.primary,
+            (double w, double h) => w < 250
+                ? const <Widget>[]
+                : [
+                    Positioned(
+                      top: h * 0.12,
+                      right: (10 - px * 0.5).clamp(2.0, 24.0),
+                      child: _buildPhonemeTile(
+                        'أ',
+                        AppColors.primary,
+                        1,
+                        reduced,
+                      ),
                     ),
-                    SizedBox(width: 5.w),
-                    Text(
-                      'أهلاً بيكم! أنا ياسر',
-                      style: AppTextStyles.labelMedium.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w800,
+                    Positioned(
+                      bottom: h * 0.16,
+                      left: (10 + px * 0.5).clamp(2.0, 24.0),
+                      child: _buildPhonemeTile(
+                        'ب',
+                        AppColors.secondary,
+                        2,
+                        reduced,
                       ),
                     ),
                   ],
-                ),
-              );
-              if (reduced) return bubble;
-              return bubble
-                  .animate(target: isActive ? 1 : 0)
-                  .fadeIn(delay: 200.ms);
-            }(),
           ),
-          Positioned(
-            bottom: 4,
-            child: _character(YasserAnimationState.onboardingWelcome),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Chapter 2: Interactive Sound Discovery & 103 Illustrated Cards
-  Widget _buildSoundPuzzleScene(BuildContext context, double px, bool reduced) {
-    return SizedBox(
-      height: 360.h,
-      width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _OnboardingStagePainter(
-                  primaryTint: AppColors.secondaryContainer,
-                  accentBorder: AppColors.secondary,
-                  styleIndex: 1,
-                ),
-              ),
+          OnboardingEnvironment.soundPuzzle => (
+            YasserAnimationState.onboardingDiscovery,
+            AppColors.secondaryContainer,
+            AppColors.secondary,
+            1,
+            _buildTopPill(
+              icon: Icons.graphic_eq_rounded,
+              iconColor: AppColors.secondary,
+              label: '103 بطاقة صوتية مصوّرة',
+              borderColor: AppColors.secondary.withValues(alpha: 0.30),
             ),
-          ),
-          Positioned(
-            top: 18.h,
-            left: 22.w + px * 0.6,
-            child: Builder(
-              builder: (context) {
-                final wave = Image.asset(AssetPaths.soundWave, width: 106.w);
-                if (YasserAvatar.enableRepeatingAnimations && !reduced) {
-                  return wave
-                      .animate(onPlay: (c) => c.repeat(reverse: true))
-                      .scale(
-                        begin: const Offset(0.96, 0.96),
-                        end: const Offset(1.04, 1.04),
-                        duration: 1500.ms,
-                      );
-                }
-                return wave;
-              },
-            ),
-          ),
-          Positioned(
-            top: 26.h,
-            right: 22.w - px * 0.8,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: AppColors.surface,
-                shape: YasserShapes.squircle(
-                  AppSpacing.radiusM,
-                  side: BorderSide(
-                    color: AppColors.secondary.withValues(alpha: 0.35),
-                    width: 1.5,
-                  ),
-                ),
-                shadows: const [
-                  BoxShadow(
-                    color: AppColors.shadowWarm,
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '103',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        color: AppColors.secondary,
-                        fontWeight: FontWeight.w900,
+            (double w, double h) => w < 250
+                ? const <Widget>[]
+                : [
+                    Positioned(
+                      top: h * 0.12,
+                      left: (8 + px * 0.4).clamp(2.0, 22.0),
+                      child: _buildPhonemeTile(
+                        'س',
+                        AppColors.accentMintDark,
+                        1,
+                        reduced,
                       ),
                     ),
-                    Text(
-                      'بطاقة صوتية',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w700,
+                    Positioned(
+                      bottom: h * 0.18,
+                      right: (8 - px * 0.4).clamp(2.0, 22.0),
+                      child: _buildPhonemeTile(
+                        'ر',
+                        AppColors.secondary,
+                        2,
+                        reduced,
                       ),
                     ),
                   ],
-                ),
-              ),
+          ),
+          OnboardingEnvironment.celebrationLaunch => (
+            YasserAnimationState.onboardingReady,
+            AppColors.accentGoldSoft,
+            AppColors.primary,
+            2,
+            _buildTopPill(
+              icon: Icons.workspace_premium_rounded,
+              iconColor: AppColors.primary,
+              label: 'عالم الأصوات المصوّر',
+              borderColor: AppColors.primary.withValues(alpha: 0.28),
             ),
-          ),
-          Positioned(
-            bottom: 46.h,
-            left: 22.w + px * 0.5,
-            child: _buildPhonemeTile('س', AppColors.accentMint, 2, reduced),
-          ),
-          Positioned(
-            bottom: 4,
-            child: _character(YasserAnimationState.onboardingDiscovery),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Chapter 3: Celebration & Launchpad (Vector badge kept clear of Yasser's feet)
-  Widget _buildCelebrationScene(BuildContext context, double px, bool reduced) {
-    return SizedBox(
-      height: 360.h,
-      width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _OnboardingStagePainter(
-                  primaryTint: AppColors.accentGoldSoft,
-                  accentBorder: AppColors.primary,
-                  styleIndex: 2,
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 26.h,
-            right: 34.w - px * 0.7,
-            child: Image.asset(
-              AssetPaths.phonemeStar,
-              width: 34.r,
-              height: 34.r,
-            ),
-          ),
-          Positioned(
-            top: 64.h,
-            left: 30.w + px * 0.7,
-            child: Image.asset(
-              AssetPaths.phonemeStar,
-              width: 26.r,
-              height: 26.r,
-            ),
-          ),
-          // Vector Hero Badge above Yasser (no emoji, zero overlap with feet)
-          Positioned(
-            top: 0,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: AppColors.surface,
-                shape: YasserShapes.squircle(
-                  AppSpacing.radiusM,
-                  side: const BorderSide(
-                    color: AppColors.borderSoft,
-                    width: 1.5,
-                  ),
-                ),
-                shadows: const [
-                  BoxShadow(
-                    color: AppColors.shadowWarm,
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 7.h),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.workspace_premium_rounded,
-                      size: 18,
-                      color: AppColors.primary,
+            (double w, double h) => w < 250
+                ? const <Widget>[]
+                : [
+                    Positioned(
+                      top: h * 0.14,
+                      right: (14 - px * 0.4).clamp(4.0, 26.0),
+                      child: Image.asset(
+                        AssetPaths.phonemeStar,
+                        width: 30,
+                        height: 30,
+                      ),
                     ),
-                    SizedBox(width: 6.w),
-                    Text(
-                      'عالم الأصوات المصوّر',
-                      style: AppTextStyles.labelMedium.copyWith(
-                        color: AppColors.primaryDeep,
-                        fontWeight: FontWeight.w900,
+                    Positioned(
+                      bottom: h * 0.22,
+                      left: (14 + px * 0.4).clamp(4.0, 26.0),
+                      child: Image.asset(
+                        AssetPaths.phonemeStar,
+                        width: 24,
+                        height: 24,
                       ),
                     ),
                   ],
+          ),
+        };
+
+        // Keep top badge strictly above Yasser's stage — never overlapping.
+        return SizedBox(
+          width: maxW,
+          height: maxH,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 10),
+                child: reduced
+                    ? topBadge
+                    : topBadge
+                          .animate(target: isActive ? 1 : 0)
+                          .fadeIn(duration: 240.ms),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, stageBox) {
+                    final double stageW = stageBox.maxWidth;
+                    final double stageH = stageBox.maxHeight;
+                    final double charH = (stageH * 0.92).clamp(135.0, 265.0);
+                    final double charW = (charH * 0.70).clamp(
+                      96.0,
+                      (stageW * 0.62).clamp(96.0, 200.0),
+                    );
+
+                    return ClipRect(
+                      child: Stack(
+                        alignment: Alignment.bottomCenter,
+                        children: [
+                          Positioned.fill(
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _OnboardingStagePainter(
+                                  primaryTint: tint,
+                                  accentBorder: border,
+                                  styleIndex: styleIndex,
+                                ),
+                              ),
+                            ),
+                          ),
+                          ...sideAccents(stageW, stageH),
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: YasserCharacter(
+                                state: isActive
+                                    ? pose
+                                    : YasserAnimationState.idle,
+                                poseStartDelay: const Duration(
+                                  milliseconds: 160,
+                                ),
+                                height: charH,
+                                width: charW,
+                                showShadow: true,
+                                enableTapReaction: false,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
-            ),
+            ],
           ),
-          Positioned(
-            bottom: 4,
-            child: _character(YasserAnimationState.onboardingReady),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _character(YasserAnimationState pose) => YasserCharacter(
-    state: isActive ? pose : YasserAnimationState.idle,
-    poseStartDelay: const Duration(milliseconds: 160),
-    height: 326.h,
-    width: 230.w,
-    showShadow: true,
-    enableTapReaction: false,
-  );
+  Widget _buildTopPill({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required Color borderColor,
+  }) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: AppColors.surface,
+        shape: YasserShapes.squircle(
+          AppSpacing.radiusM,
+          side: BorderSide(color: borderColor, width: 1.4),
+        ),
+        shadows: const [
+          BoxShadow(
+            color: AppColors.shadowWarm,
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: iconColor),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.labelMedium.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildPhonemeTile(
     String letter,
@@ -329,42 +285,49 @@ class OnboardingCharacterScene extends StatelessWidget {
       decoration: ShapeDecoration(
         color: AppColors.surface,
         shape: YasserShapes.squircle(
-          15,
-          side: BorderSide(color: color.withValues(alpha: 0.35), width: 1.6),
+          13,
+          side: BorderSide(color: color.withValues(alpha: 0.35), width: 1.5),
         ),
         shadows: [
           BoxShadow(
-            color: color.withValues(alpha: 0.22),
+            color: color.withValues(alpha: 0.20),
             blurRadius: 0,
             offset: const Offset(0, 3),
           ),
           const BoxShadow(
             color: AppColors.shadowWarm,
-            blurRadius: 8,
-            offset: Offset(0, 4),
+            blurRadius: 6,
+            offset: Offset(0, 3),
           ),
         ],
       ),
       child: SizedBox(
-        width: 48.r,
-        height: 50.r,
+        width: 40,
+        height: 42,
         child: Center(
           child: Text(
             letter,
-            style: AppTextStyles.headlineSmall.copyWith(
-              fontWeight: FontWeight.w900,
+            style: AppTextStyles.titleMedium.copyWith(
               color: color,
+              fontWeight: FontWeight.w900,
             ),
           ),
         ),
       ),
     );
 
-    if (reduced) return tile;
+    if (!YasserAvatar.enableRepeatingAnimations || reduced) {
+      return tile;
+    }
+
     return tile
-        .animate(target: isActive ? 1 : 0)
-        .fadeIn(delay: (160 * delayIndex).ms)
-        .slideY(begin: -0.22, end: 0, curve: YasserMotion.springOut);
+        .animate(onPlay: (c) => c.repeat(reverse: true))
+        .moveY(
+          begin: -3,
+          end: 3,
+          duration: (2200 + delayIndex * 280).ms,
+          curve: Curves.easeInOutSine,
+        );
   }
 }
 
@@ -381,84 +344,67 @@ class _OnboardingStagePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
-    final Offset center = Offset(w * 0.5, h * 0.54);
+    final center = Offset(size.width * 0.5, size.height * 0.56);
+    final double radius = (size.shortestSide * 0.44).clamp(64.0, 132.0);
 
+    final fillPaint = Paint()
+      ..color = primaryTint.withValues(alpha: 0.62)
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
     if (styleIndex == 0) {
-      // Warm Sunrise Portal Arch
-      final Rect rect = Rect.fromCenter(
-        center: center,
-        width: w * 0.76,
-        height: h * 0.76,
-      );
-      final RRect arch = RRect.fromRectAndCorners(
-        rect,
-        topLeft: Radius.circular(w * 0.4),
-        topRight: Radius.circular(w * 0.4),
-        bottomLeft: const Radius.circular(34),
-        bottomRight: const Radius.circular(34),
-      );
-      canvas.drawRRect(
-        arch,
-        Paint()..color = primaryTint.withValues(alpha: 0.65),
-      );
-      canvas.drawRRect(
-        arch,
-        Paint()
-          ..color = accentBorder.withValues(alpha: 0.18)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
+      path.addOval(
+        Rect.fromCenter(
+          center: center,
+          width: radius * 2.0,
+          height: radius * 1.82,
+        ),
       );
     } else if (styleIndex == 1) {
-      // Organic Tilted Squircle Sound Stage
-      canvas.save();
-      canvas.translate(center.dx, center.dy);
-      canvas.rotate(-0.045);
-      final RRect stage = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: w * 0.78, height: h * 0.72),
-        const Radius.circular(56),
+      path.addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: center,
+            width: radius * 2.02,
+            height: radius * 1.84,
+          ),
+          Radius.circular(radius * 0.58),
+        ),
       );
-      canvas.drawRRect(
-        stage,
-        Paint()..color = primaryTint.withValues(alpha: 0.72),
-      );
-      canvas.drawRRect(
-        stage,
-        Paint()
-          ..color = accentBorder.withValues(alpha: 0.20)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
-      );
-      canvas.restore();
     } else {
-      // Radiant Celebration Crest
-      final Rect crest = Rect.fromCenter(
-        center: Offset(w * 0.5, h * 0.56),
-        width: w * 0.80,
-        height: h * 0.74,
-      );
-      final RRect outer = RRect.fromRectAndRadius(
-        crest,
-        const Radius.circular(64),
-      );
-      canvas.drawRRect(
-        outer,
-        Paint()..color = primaryTint.withValues(alpha: 0.68),
-      );
-      canvas.drawRRect(
-        outer.deflate(14),
-        Paint()
-          ..color = accentBorder.withValues(alpha: 0.16)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8,
+      path.addOval(
+        Rect.fromCenter(
+          center: center,
+          width: radius * 2.06,
+          height: radius * 1.86,
+        ),
       );
     }
+    canvas.drawPath(path, fillPaint);
+
+    final ringPaint = Paint()
+      ..color = accentBorder.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+    canvas.drawPath(path, ringPaint);
+
+    // Soft ground shadow oval beneath Yasser's feet
+    final shadowPaint = Paint()
+      ..color = AppColors.shadowWarm.withValues(alpha: 0.45)
+      ..style = PaintingStyle.fill;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.5, size.height - 10),
+        width: radius * 1.25,
+        height: 14,
+      ),
+      shadowPaint,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _OnboardingStagePainter oldDelegate) {
-    return oldDelegate.styleIndex != styleIndex ||
-        oldDelegate.primaryTint != primaryTint;
-  }
+  bool shouldRepaint(covariant _OnboardingStagePainter oldDelegate) =>
+      oldDelegate.primaryTint != primaryTint ||
+      oldDelegate.accentBorder != accentBorder ||
+      oldDelegate.styleIndex != styleIndex;
 }
