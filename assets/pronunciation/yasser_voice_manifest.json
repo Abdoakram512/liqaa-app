@@ -150,41 +150,41 @@
       "id": "map01",
       "alias": "map_welcome_word_awareness",
       "asset_path": "assets/pronunciation/prompts/map01.wav",
-      "arabic_script": "أهلاً بيك في رحلة الوعي بالكلمة! تعالَ نبدأ سوا من عند ياسر!",
+      "arabic_script": "أهلاً بيك في رحلة الوعي بالكلمة! تعال نبدأ سوا مع ياسر!",
       "status": "bundled_verified_v4",
-      "duration_ms": 4470
+      "duration_ms": 4190
     },
     {
       "id": "map02",
       "alias": "map_coming_soon_cue",
       "asset_path": "assets/pronunciation/prompts/map02.wav",
-      "arabic_script": "الجزيرة دي بنجهزها لك بحب، وهتفتح قريبًا جدًا يا بطل!",
+      "arabic_script": "الجزيرة دي بنجهزهالك بحب، وهتفتح قريب أوي!",
       "status": "bundled_verified_v4",
-      "duration_ms": 3669
+      "duration_ms": 3690
     },
     {
       "id": "map03",
       "alias": "s1_intro_friendly",
       "asset_path": "assets/pronunciation/prompts/map03.wav",
-      "arabic_script": "ركز معايا يا بطل، هنبص على صور جميلة ونسمع صوت كل صورة سوا.",
+      "arabic_script": "ركز معايا، هنبص على صور جميلة ونسمع صوت كل صورة سوا.",
       "status": "bundled_verified_v4",
-      "duration_ms": 4250
+      "duration_ms": 4590
     },
     {
       "id": "map04",
       "alias": "s1_training_to_scored",
       "asset_path": "assets/pronunciation/prompts/map04.wav",
-      "arabic_script": "شاطر جدًا في التدريب! دلوقتي جاهز نكمل بقية الصور بنفس الحماس؟",
+      "arabic_script": "شاطر أوي في التدريب! دلوقتي جاهز نكمل بقية الصور بنفس التركيز؟",
       "status": "bundled_verified_v4",
-      "duration_ms": 5450
+      "duration_ms": 5060
     },
     {
       "id": "map05",
       "alias": "s1_completion_praise",
       "asset_path": "assets/pronunciation/prompts/map05.wav",
-      "arabic_script": "برافو عليك يا بطل! خلصت رحلتنا النهاردة بنشاط وتركيز هايل.",
+      "arabic_script": "إيه الشطارة دي كلها! خلصت رحلتنا النهاردة بنشاط وتركيز هايل.",
       "status": "bundled_verified_v4",
-      "duration_ms": 4460
+      "duration_ms": 4610
     }
   ]
 }

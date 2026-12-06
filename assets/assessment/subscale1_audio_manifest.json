@@ -15,13 +15,13 @@
         "stage_c_intro",
         "stage_d_intro"
       ],
-      "transcript_ar": "أهلاً بيك في رحلة الوعي بالكلمة! تعالَ نبدأ سوا من عند ياسر!",
+      "transcript_ar": "أهلاً بيك في رحلة الوعي بالكلمة! تعال نبدأ سوا مع ياسر!",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/map01.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 4470,
+      "duration_ms": 4190,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -31,13 +31,13 @@
         "subscale_3_locked",
         "subscale_4_locked"
       ],
-      "transcript_ar": "الجزيرة دي بنجهزها لك بحب، وهتفتح قريبًا جدًا!",
+      "transcript_ar": "الجزيرة دي بنجهزهالك بحب، وهتفتح قريب أوي!",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/map02.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 3669,
+      "duration_ms": 3690,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -48,10 +48,10 @@
       "transcript_ar": "ركز معايا، هنبص على صور جميلة ونسمع صوت كل صورة سوا.",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/map03.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 4250,
+      "duration_ms": 4590,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -59,13 +59,13 @@
       "task_ids": [
         "stage_a_training_to_scored_transition"
       ],
-      "transcript_ar": "شاطر جدًا في التدريب! دلوقتي جاهز نكمل بقية الصور بنفس التركيز؟",
+      "transcript_ar": "شاطر أوي في التدريب! دلوقتي جاهز نكمل بقية الصور بنفس التركيز؟",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/map04.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 5450,
+      "duration_ms": 5060,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -76,10 +76,10 @@
       "transcript_ar": "إيه الشطارة دي كلها! خلصت رحلتنا النهاردة بنشاط وتركيز هايل.",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/map05.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 4460,
+      "duration_ms": 4610,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -90,10 +90,10 @@
       "transcript_ar": "أهلاً بيك في مقياس الوعي الصوتي المصوّر! أنا ياسر، يلا نبدأ رحلتنا سوا!",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/paps01.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 5160,
+      "duration_ms": 5040,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -104,10 +104,10 @@
       "transcript_ar": "في اللعبة دي هنختار صورتين مع بعض، ركز مع الأخصائي كويس!",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/paps02.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 4290,
+      "duration_ms": 4060,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -118,10 +118,10 @@
       "transcript_ar": "دلوقتي هنسمع الصوت كويس ونختار الصورة الصح سوا!",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/paps03.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 3550,
+      "duration_ms": 3430,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -132,10 +132,10 @@
       "transcript_ar": "وصلنا لآخر مرحلة! اسمع الصوت المطلوب وركز فيه كويس!",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/paps04.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 4000,
+      "duration_ms": 4350,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -146,10 +146,10 @@
       "transcript_ar": "أهلاً بيك! يلا ندوس على المايك وننطق سوا!",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/paps05.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 2790,
+      "duration_ms": 3060,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -160,10 +160,10 @@
       "transcript_ar": "يا سلام عليك! خلصت المرحلة دي بنجاح، جاهز للمرحلة الجاية؟",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/paps06.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 5550,
+      "duration_ms": 4520,
       "validation_status": "validated_non_scored_narration"
     },
     {
@@ -174,10 +174,10 @@
       "transcript_ar": "كاب",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_cap.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 660,
+      "duration_ms": 580,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -188,10 +188,10 @@
       "transcript_ar": "بيض",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_eggs.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 580,
+      "duration_ms": 730,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -202,10 +202,10 @@
       "transcript_ar": "خيار",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_cucumber.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 650,
+      "duration_ms": 660,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -216,10 +216,10 @@
       "transcript_ar": "توك توك",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_tuktuk.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 760,
+      "duration_ms": 740,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -230,10 +230,10 @@
       "transcript_ar": "باب",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_door.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 809,
+      "duration_ms": 630,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -244,10 +244,10 @@
       "transcript_ar": "تفاح",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_apples.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 680,
+      "duration_ms": 810,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -258,10 +258,10 @@
       "transcript_ar": "عربية",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_car.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 610,
+      "duration_ms": 760,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -272,10 +272,10 @@
       "transcript_ar": "فانوس",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_lantern.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 690,
+      "duration_ms": 880,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -286,10 +286,10 @@
       "transcript_ar": "فأر",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_mouse.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 790,
+      "duration_ms": 720,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -300,10 +300,10 @@
       "transcript_ar": "طيارة",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_plane.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 650,
+      "duration_ms": 730,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -314,10 +314,10 @@
       "transcript_ar": "سمكة",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_fish.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 540,
+      "duration_ms": 650,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -328,10 +328,10 @@
       "transcript_ar": "بنت",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_girl.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 610,
+      "duration_ms": 670,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -342,10 +342,10 @@
       "transcript_ar": "بلح",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_dates.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 700,
+      "duration_ms": 780,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -356,10 +356,10 @@
       "transcript_ar": "كتاب",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_book.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 770,
+      "duration_ms": 700,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -370,10 +370,10 @@
       "transcript_ar": "كأس",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_cup.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 570,
+      "duration_ms": 720,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -384,10 +384,10 @@
       "transcript_ar": "قميص",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_shirt.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 720,
+      "duration_ms": 800,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -398,10 +398,10 @@
       "transcript_ar": "باخرة",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_ship.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 610,
+      "duration_ms": 740,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -412,10 +412,10 @@
       "transcript_ar": "سفينة",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_safeena.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 680,
+      "duration_ms": 730,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -426,10 +426,10 @@
       "transcript_ar": "بطة",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_duck.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 520,
+      "duration_ms": 720,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -440,10 +440,10 @@
       "transcript_ar": "مشط",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_comb.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 460,
+      "duration_ms": 740,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -454,10 +454,10 @@
       "transcript_ar": "كلب",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_dog.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 540,
+      "duration_ms": 620,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -468,10 +468,10 @@
       "transcript_ar": "هرم",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_pyramid.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 640,
+      "duration_ms": 790,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -482,10 +482,10 @@
       "transcript_ar": "فيل",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_elephant.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 520,
+      "duration_ms": 630,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -496,10 +496,10 @@
       "transcript_ar": "شوكة",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
       "voice_name": "Ashraf - Warm and Genial",
-      "model": "eleven_multilingual_v2",
+      "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/s1w_fork.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 580,
+      "duration_ms": 650,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
