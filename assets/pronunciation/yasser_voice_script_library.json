@@ -262,10 +262,10 @@
       "target_asset_path": "assets/pronunciation/prompts/wi04.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4372,
-      "file_bytes": 194850,
-      "tts_prompt": "[excited] دِي جِزِيرِة الْكَلِمَات! عَدِّينَا الْكُوبْرِي عَشَانْ نِكْتِشِفْ كُنُوز الْبَحْر.",
-      "model_id": "eleven_v4"
+      "duration_ms": 4320,
+      "file_bytes": 207438,
+      "tts_prompt": "دِي جِزِيرِة الْكَلِمَاتْ. عَدِّينَا الْكُوبْرِي عَشَانْ نِكْتِشِفْ كُنُوزِ الْبَحْرْ.",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "wi05",
@@ -561,10 +561,10 @@
       "target_asset_path": "assets/pronunciation/prompts/ev03.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 2357,
-      "file_bytes": 171292,
-      "tts_prompt": "[warmly] [slowly] بَطَّة! [short pause] بَطَّة جَمِيلَة بِتْعُوم فِي الْبُحِيرَة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 2830,
+      "file_bytes": 135918,
+      "tts_prompt": "بَطَّة. بَطَّة جَمِيلَة بِتْعُومْ فِي الْبُحَيْرَة.",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "ev04",
@@ -1966,10 +1966,10 @@
       "target_asset_path": "assets/pronunciation/prompts/map01.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4042,
-      "file_bytes": 207438,
-      "tts_prompt": "[warmly] [happy] أَهْلاً بِيك فِي رِحْلَة الْوَعْي بِالْكِلْمَة! تَعَالَ نِبْدَأ سَوَا مِنْ عَنْد يَاسِر!",
-      "model_id": "eleven_v4"
+      "duration_ms": 4470,
+      "file_bytes": 214638,
+      "tts_prompt": "أَهْلاً بِيكْ فِي رِحْلِة الْوَعْي بِالْكِلْمَة! تَعَالَى نِبْدَأ سَوَا مِنْ عَنْدِ يَاسِرْ!",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "map02",
@@ -1980,10 +1980,10 @@
       "target_asset_path": "assets/pronunciation/prompts/map02.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4189,
-      "file_bytes": 215118,
-      "tts_prompt": "[warmly] الْجَزِيرَة دِي بِنْجَهِّزْهَا لَك بِحُبّ، وَهَتِفْتَح قُرَيِّبًا جِدًّا يَا بَطَل!",
-      "model_id": "eleven_v4"
+      "duration_ms": 3669,
+      "file_bytes": 176178,
+      "tts_prompt": "الْجِزِيرَة دِي بِنْجَهِّزْهَا لَكْ بِحُبّ، وَهَتِفْتَحْ قُرَيِّبْ جِدًّا!",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "map03",
@@ -1994,10 +1994,10 @@
       "target_asset_path": "assets/pronunciation/prompts/map03.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4965,
-      "file_bytes": 234318,
-      "tts_prompt": "[warmly] [gentle] رَكِّزْ مَعَايَا يَا بَطَل، هَنْبُصّ عَلَى صُوَر جَمِيلَة وَنِسْمَع صُوت كُلّ صُورَة سَوَا.",
-      "model_id": "eleven_v4"
+      "duration_ms": 4250,
+      "file_bytes": 204078,
+      "tts_prompt": "رَكِّزْ مَعَايَا، هَنْبُصّ عَلَى صُوَرْ جَمِيلَة وَنِسْمَعْ صُوتْ كُلّ صُورَة سَوَا.",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "map04",
@@ -2008,10 +2008,10 @@
       "target_asset_path": "assets/pronunciation/prompts/map04.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 5060,
-      "file_bytes": 245838,
-      "tts_prompt": "[happy] شَاطِر جِدًّا فِي التَّدْرِيب! دِلْوَقْتِي جَاهِز نِكَمِّل بَقِيَّة الصُّوَر بِنَفْس الْحَمَاس؟",
-      "model_id": "eleven_v4"
+      "duration_ms": 5450,
+      "file_bytes": 261678,
+      "tts_prompt": "شَاطِرْ جِدًّا فِي التَّدْرِيبْ! دِلْوَقْتِي جَاهِزْ نِكَمِّلْ بَقِيِّتْ الصُّوَرْ بِنَفْسِ التَّرْكِيزْ؟",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "map05",
@@ -2022,10 +2022,10 @@
       "target_asset_path": "assets/pronunciation/prompts/map05.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4441,
-      "file_bytes": 215118,
-      "tts_prompt": "[excited] [happy] بْرَافُو عَلِيك يَا بَطَل! خَلَّصْتْ رِحْلِتْنَا النَّهَارْدَه بِنَشَاط وَتَرْكِيز هَايِل.",
-      "model_id": "eleven_v4"
+      "duration_ms": 4460,
+      "file_bytes": 214158,
+      "tts_prompt": "إِيه الشَّطَارَة دِي كُلَّهَا! خَلَّصْتْ رِحْلِتْنَا النَّهَارْدَة بِنَشَاطْ وَتَرْكِيزْ هَايِلْ.",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "paps01",
@@ -2036,10 +2036,10 @@
       "target_asset_path": "assets/pronunciation/prompts/paps01.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 5766,
-      "file_bytes": 249678,
-      "tts_prompt": "[warmly] [happy] أَهْلاً بِيك فِي مِقْيَاس الْوَعْي الصَّوْتِي الْمُصَوَّر! أَنَا يَاسِر، يَلَّا نِبْدَأ رِحْلِتْنَا سَوَا!",
-      "model_id": "eleven_v4"
+      "duration_ms": 5160,
+      "file_bytes": 247758,
+      "tts_prompt": "أَهْلاً بِيكْ فِي مِقْيَاسِ الْوَعْي الصَّوْتِي الْمُصَوَّرْ! أَنَا يَاسِرْ، يَلَّا نِبْدَأ رِحْلِتْنَا سَوَا!",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "paps02",
@@ -2050,10 +2050,10 @@
       "target_asset_path": "assets/pronunciation/prompts/paps02.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4125,
-      "file_bytes": 261198,
-      "tts_prompt": "[warmly] [happy] شَاطِر يَا بَطَل! فِي اللِّعْبَة دِي هَنِخْتَار صُورِتِين مَعَ بَعْض، رَكِّز مَعَ الْأَخِصَّائِي كُوَيِّس!",
-      "model_id": "eleven_v4"
+      "duration_ms": 4290,
+      "file_bytes": 205998,
+      "tts_prompt": "فِي اللِّعْبَة دِي هَنِخْتَارْ صُورْتِينْ مَعَ بَعْضْ، رَكِّزْ مَعَ الأَخِصَّائِي كُوَيِّسْ!",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "paps03",
@@ -2064,10 +2064,10 @@
       "target_asset_path": "assets/pronunciation/prompts/paps03.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 3621,
-      "file_bytes": 234318,
-      "tts_prompt": "[warmly] [gentle] مُمْتَاز يَا بَطَل! دِلْوَقْتِي هَنِسْمَع الصَّوْت كُوَيِّس وَنِخْتَار الصُّورَة الصَّح سَوَا!",
-      "model_id": "eleven_v4"
+      "duration_ms": 3550,
+      "file_bytes": 170478,
+      "tts_prompt": "دِلْوَقْتِي هَنِسْمَعْ الصُّوتْ كُوَيِّسْ وَنِخْتَارْ الصُّورَة الصَّحْ سَوَا!",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "paps04",
@@ -2078,10 +2078,10 @@
       "target_asset_path": "assets/pronunciation/prompts/paps04.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4469,
-      "file_bytes": 295758,
-      "tts_prompt": "[warmly] [happy] هَايِل يَا بَطَل! وَصَلْنَا لِآخِر مَرْحَلَة، اسْمَع الصَّوْت الْمَطْلُوب وَرَكِّز فِيه كُوَيِّس!",
-      "model_id": "eleven_v4"
+      "duration_ms": 4000,
+      "file_bytes": 192078,
+      "tts_prompt": "وَصَلْنَا لِآخِرْ مَرْحَلَة! إِسْمَعْ الصُّوتْ الْمَطْلُوبْ وَرَكِّزْ فِيه كُوَيِّسْ!",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "paps05",
@@ -2092,10 +2092,10 @@
       "target_asset_path": "assets/pronunciation/prompts/paps05.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 3673,
-      "file_bytes": 172878,
-      "tts_prompt": "[warmly] [happy] أَهْلاً بِيك يَا بَطَل! يَلَّا نِدُوس عَلَى الْمَايْك وَنِنْطَق سَوَا!",
-      "model_id": "eleven_v4"
+      "duration_ms": 2790,
+      "file_bytes": 133998,
+      "tts_prompt": "أَهْلاً بِيكْ! يَلَّا نِدُوسْ عَلَى الْمَايْكْ وَنِنْطَقْ سَوَا!",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "paps06",
@@ -2106,10 +2106,10 @@
       "target_asset_path": "assets/pronunciation/prompts/paps06.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 4531,
-      "file_bytes": 230478,
-      "tts_prompt": "[excited] [happy] بْرَافُو عَلِيك يَا بَطَل! خَلَّصْتِ الْمَرْحَلَة دِي بِنَجَاح، جَاهِز لِلْمَرْحَلَة الْجَايَّة؟",
-      "model_id": "eleven_v4"
+      "duration_ms": 5550,
+      "file_bytes": 266478,
+      "tts_prompt": "يَا سَلَامْ عَلِيكْ! خَلَّصْتْ الْمَرْحَلَة دِي بِنَجَاحْ، جَاهِزْ لِلْمَرْحَلَة الْجَايَّة؟",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "ob_paps01",
@@ -2262,10 +2262,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_cap.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 570,
-      "file_bytes": 88398,
-      "tts_prompt": "[clear] [warmly] كَاب.",
-      "model_id": "eleven_v4"
+      "duration_ms": 660,
+      "file_bytes": 31758,
+      "tts_prompt": "كَابْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_eggs",
@@ -2275,10 +2275,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_eggs.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 610,
-      "file_bytes": 84558,
-      "tts_prompt": "[clear] [warmly] بِيض.",
-      "model_id": "eleven_v4"
+      "duration_ms": 580,
+      "file_bytes": 27918,
+      "tts_prompt": "بَيْضْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_cucumber",
@@ -2288,10 +2288,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_cucumber.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 590,
-      "file_bytes": 92238,
-      "tts_prompt": "[clear] [warmly] خِيَار.",
-      "model_id": "eleven_v4"
+      "duration_ms": 650,
+      "file_bytes": 31278,
+      "tts_prompt": "خِيَارْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_tuktuk",
@@ -2301,10 +2301,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_tuktuk.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 630,
-      "file_bytes": 88398,
-      "tts_prompt": "[clear] [warmly] تُوكْ تُوك.",
-      "model_id": "eleven_v4"
+      "duration_ms": 760,
+      "file_bytes": 36558,
+      "tts_prompt": "تُوكْ تُوكْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_door",
@@ -2314,10 +2314,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_door.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 570,
-      "file_bytes": 92238,
-      "tts_prompt": "[clear] [warmly] بَاب.",
-      "model_id": "eleven_v4"
+      "duration_ms": 809,
+      "file_bytes": 38900,
+      "tts_prompt": "بَابْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_apples",
@@ -2327,10 +2327,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_apples.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 810,
-      "file_bytes": 96078,
-      "tts_prompt": "[clear] [warmly] تُفَّاح.",
-      "model_id": "eleven_v4"
+      "duration_ms": 680,
+      "file_bytes": 32718,
+      "tts_prompt": "تُفَّاحْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_car",
@@ -2340,10 +2340,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_car.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 850,
-      "file_bytes": 96078,
-      "tts_prompt": "[clear] [warmly] عَرَبِيَّة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 610,
+      "file_bytes": 29358,
+      "tts_prompt": "عَرَبِيَّة",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_lantern",
@@ -2353,10 +2353,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_lantern.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 830,
-      "file_bytes": 99918,
-      "tts_prompt": "[clear] [warmly] فَانُوس.",
-      "model_id": "eleven_v4"
+      "duration_ms": 690,
+      "file_bytes": 33198,
+      "tts_prompt": "فَانُوسْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_mouse",
@@ -2366,10 +2366,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_mouse.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 710,
-      "file_bytes": 92238,
-      "tts_prompt": "[clear] [warmly] فَأْر.",
-      "model_id": "eleven_v4"
+      "duration_ms": 790,
+      "file_bytes": 37998,
+      "tts_prompt": "فَأْرْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_plane",
@@ -2379,10 +2379,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_plane.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 670,
-      "file_bytes": 84558,
-      "tts_prompt": "[clear] [warmly] طَيَّارَة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 650,
+      "file_bytes": 31278,
+      "tts_prompt": "طَيَّارَة",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_fish",
@@ -2392,10 +2392,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_fish.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 630,
-      "file_bytes": 92238,
-      "tts_prompt": "[clear] [warmly] سَمَكَة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 540,
+      "file_bytes": 25998,
+      "tts_prompt": "سَمَكَة",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_girl",
@@ -2405,10 +2405,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_girl.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 690,
-      "file_bytes": 84558,
-      "tts_prompt": "[clear] [warmly] بِنْت.",
-      "model_id": "eleven_v4"
+      "duration_ms": 610,
+      "file_bytes": 29358,
+      "tts_prompt": "بِنْتْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_dates",
@@ -2418,10 +2418,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_dates.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 730,
-      "file_bytes": 88398,
-      "tts_prompt": "[clear] [warmly] بَلَح.",
-      "model_id": "eleven_v4"
+      "duration_ms": 700,
+      "file_bytes": 33678,
+      "tts_prompt": "بَلَحْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_book",
@@ -2431,10 +2431,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_book.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 670,
-      "file_bytes": 88398,
-      "tts_prompt": "[clear] [warmly] كِتَاب.",
-      "model_id": "eleven_v4"
+      "duration_ms": 770,
+      "file_bytes": 37038,
+      "tts_prompt": "كِتَابْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_cup",
@@ -2444,10 +2444,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_cup.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 690,
-      "file_bytes": 88398,
-      "tts_prompt": "[clear] [warmly] كَأْس.",
-      "model_id": "eleven_v4"
+      "duration_ms": 570,
+      "file_bytes": 27438,
+      "tts_prompt": "كَأْسْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_shirt",
@@ -2457,10 +2457,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_shirt.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 830,
-      "file_bytes": 103758,
-      "tts_prompt": "[clear] [warmly] قَمِيص.",
-      "model_id": "eleven_v4"
+      "duration_ms": 720,
+      "file_bytes": 34638,
+      "tts_prompt": "قَمِيصْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_ship",
@@ -2470,10 +2470,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_ship.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 730,
-      "file_bytes": 88398,
-      "tts_prompt": "[clear] [warmly] بَاخِرَة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 610,
+      "file_bytes": 29358,
+      "tts_prompt": "بَاخِرَة",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_safeena",
@@ -2483,10 +2483,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_safeena.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 710,
-      "file_bytes": 99918,
-      "tts_prompt": "[clear] [warmly] سَفِينَة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 680,
+      "file_bytes": 32718,
+      "tts_prompt": "سَفِينَة",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_duck",
@@ -2496,10 +2496,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_duck.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 590,
-      "file_bytes": 92238,
-      "tts_prompt": "[clear] [warmly] بَطَّة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 520,
+      "file_bytes": 25038,
+      "tts_prompt": "بَطَّة",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_comb",
@@ -2509,10 +2509,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_comb.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 630,
-      "file_bytes": 96078,
-      "tts_prompt": "[clear] [warmly] مُشْط.",
-      "model_id": "eleven_v4"
+      "duration_ms": 460,
+      "file_bytes": 22158,
+      "tts_prompt": "مُشْطْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_dog",
@@ -2522,10 +2522,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_dog.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 570,
-      "file_bytes": 92238,
-      "tts_prompt": "[clear] [warmly] كَلْب.",
-      "model_id": "eleven_v4"
+      "duration_ms": 540,
+      "file_bytes": 25998,
+      "tts_prompt": "كَلْبْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_pyramid",
@@ -2535,10 +2535,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_pyramid.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 630,
-      "file_bytes": 84558,
-      "tts_prompt": "[clear] [warmly] هَرَم.",
-      "model_id": "eleven_v4"
+      "duration_ms": 640,
+      "file_bytes": 30798,
+      "tts_prompt": "هَرَمْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_elephant",
@@ -2548,10 +2548,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_elephant.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 630,
-      "file_bytes": 84558,
-      "tts_prompt": "[clear] [warmly] فِيل.",
-      "model_id": "eleven_v4"
+      "duration_ms": 520,
+      "file_bytes": 25038,
+      "tts_prompt": "فِيلْ",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "s1w_fork",
@@ -2561,10 +2561,10 @@
       "target_asset_path": "assets/pronunciation/prompts/s1w_fork.wav",
       "status": "bundled_verified_v4",
       "voice_id": "QfMIySsRuJWjZPZCnDQp",
-      "duration_ms": 610,
-      "file_bytes": 84558,
-      "tts_prompt": "[clear] [warmly] شَوْكَة.",
-      "model_id": "eleven_v4"
+      "duration_ms": 580,
+      "file_bytes": 27918,
+      "tts_prompt": "شَوْكَة",
+      "model_id": "eleven_multilingual_v2"
     },
     {
       "id": "ph_k",

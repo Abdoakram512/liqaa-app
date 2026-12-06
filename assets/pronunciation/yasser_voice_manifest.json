@@ -152,7 +152,7 @@
       "asset_path": "assets/pronunciation/prompts/map01.wav",
       "arabic_script": "أهلاً بيك في رحلة الوعي بالكلمة! تعالَ نبدأ سوا من عند ياسر!",
       "status": "bundled_verified_v4",
-      "duration_ms": 4320
+      "duration_ms": 4470
     },
     {
       "id": "map02",
@@ -160,7 +160,7 @@
       "asset_path": "assets/pronunciation/prompts/map02.wav",
       "arabic_script": "الجزيرة دي بنجهزها لك بحب، وهتفتح قريبًا جدًا يا بطل!",
       "status": "bundled_verified_v4",
-      "duration_ms": 4480
+      "duration_ms": 3669
     },
     {
       "id": "map03",
@@ -168,7 +168,7 @@
       "asset_path": "assets/pronunciation/prompts/map03.wav",
       "arabic_script": "ركز معايا يا بطل، هنبص على صور جميلة ونسمع صوت كل صورة سوا.",
       "status": "bundled_verified_v4",
-      "duration_ms": 4880
+      "duration_ms": 4250
     },
     {
       "id": "map04",
@@ -176,7 +176,7 @@
       "asset_path": "assets/pronunciation/prompts/map04.wav",
       "arabic_script": "شاطر جدًا في التدريب! دلوقتي جاهز نكمل بقية الصور بنفس الحماس؟",
       "status": "bundled_verified_v4",
-      "duration_ms": 5120
+      "duration_ms": 5450
     },
     {
       "id": "map05",
@@ -184,7 +184,7 @@
       "asset_path": "assets/pronunciation/prompts/map05.wav",
       "arabic_script": "برافو عليك يا بطل! خلصت رحلتنا النهاردة بنشاط وتركيز هايل.",
       "status": "bundled_verified_v4",
-      "duration_ms": 4480
+      "duration_ms": 4460
     }
   ]
 }
