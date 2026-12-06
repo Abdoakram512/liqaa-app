@@ -78,7 +78,7 @@ class DioSpecialistCallableClient implements SpecialistCallableClient {
           : null;
       throw SpecialistAdminException(
         serverMessage ??
-            'تعذر تنفيذ طلب الإدارة السحابي (قد تكون الدالة غير منشورة بعد على المشروع).',
+            'هذه العملية تتطلب تفعيل Cloud Functions (خطة Blaze). في الخطة المجانية الحالية، يسجّل الأخصائي حسابه من شاشة التسجيل ثم تعتمده هنا بضغطة واحدة.',
       );
     }
   }
@@ -87,12 +87,15 @@ class DioSpecialistCallableClient implements SpecialistCallableClient {
 class SpecialistAdminRepository {
   final FirebaseFirestore? _firestore;
   final SpecialistCallableClient _callableClient;
+  final FirebaseAuth? _auth;
 
   const SpecialistAdminRepository({
     required FirebaseFirestore? firestore,
     required SpecialistCallableClient callableClient,
+    FirebaseAuth? auth,
   }) : _firestore = firestore,
-       _callableClient = callableClient;
+       _callableClient = callableClient,
+       _auth = auth;
 
   FirebaseFirestore _requireFirestore() {
     final db = _firestore;
@@ -170,15 +173,68 @@ class SpecialistAdminRepository {
     required String targetUid,
     required String decision,
     String? reason,
-  }) {
-    return _callableClient.call(
-      'reviewSpecialistApplication',
-      <String, dynamic>{
-        'targetUid': targetUid,
-        'decision': decision,
-        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
-      },
-    );
+  }) async {
+    final uid = targetUid.trim();
+    final normalizedDecision = decision.trim().toLowerCase();
+    final trimmedReason = reason?.trim() ?? '';
+
+    if (uid.isEmpty) {
+      throw const SpecialistAdminException('معرّف الأخصائي غير صالح.');
+    }
+    if (normalizedDecision != 'approve' && normalizedDecision != 'reject') {
+      throw const SpecialistAdminException('قرار المراجعة غير صالح.');
+    }
+    if (normalizedDecision == 'reject' && trimmedReason.length < 3) {
+      throw const SpecialistAdminException(
+        'يرجى كتابة سبب الرفض أو التعديل (3 أحرف على الأقل).',
+      );
+    }
+
+    final db = _firestore;
+    if (db != null) {
+      final reviewerUid = _auth?.currentUser?.uid;
+      if (reviewerUid == null || reviewerUid.isEmpty) {
+        throw const SpecialistAdminException(
+          'انتهت جلسة الإدارة. يرجى تسجيل الدخول مجددًا بحساب الأدمن.',
+        );
+      }
+      final status = normalizedDecision == 'approve' ? 'approved' : 'rejected';
+      try {
+        await db
+            .collection('specialist_applications')
+            .doc(uid)
+            .update(<String, dynamic>{
+              'status': status,
+              'rejection_reason': normalizedDecision == 'reject'
+                  ? trimmedReason
+                  : null,
+              'reviewed_by': reviewerUid,
+              'reviewed_at': FieldValue.serverTimestamp(),
+              'updated_at': FieldValue.serverTimestamp(),
+            });
+        return <String, dynamic>{
+          'ok': true,
+          'targetUid': uid,
+          'status': status,
+        };
+      } on FirebaseException catch (e) {
+        throw SpecialistAdminException(switch (e.code) {
+          'permission-denied' =>
+            'لا تملك صلاحية الإدارة لتنفيذ هذا الإجراء على الخادم.',
+          'not-found' => 'طلب الأخصائي غير موجود في قاعدة البيانات.',
+          'unavailable' =>
+            'تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجددًا.',
+          _ => 'تعذر حفظ قرار المراجعة: ${e.message ?? e.code}',
+        });
+      }
+    }
+
+    return _callableClient
+        .call('reviewSpecialistApplication', <String, dynamic>{
+          'targetUid': uid,
+          'decision': normalizedDecision,
+          if (trimmedReason.isNotEmpty) 'reason': trimmedReason,
+        });
   }
 
   Future<Map<String, dynamic>> createOrInviteSpecialist({

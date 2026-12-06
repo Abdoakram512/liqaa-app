@@ -119,6 +119,7 @@ Future<void> setupServiceLocator() async {
     () => SpecialistAdminRepository(
       firestore: ready ? FirebaseFirestore.instance : null,
       callableClient: sl(),
+      auth: ready ? FirebaseAuth.instance : null,
     ),
   );
 

@@ -82,31 +82,41 @@ class FirebaseAuthRepo implements AuthRepo {
         .get(const GetOptions(source: Source.server));
     final data = document.data();
     if (data == null) throw StateError('Missing profile');
-    final role = _parseClaimRole(token.claims?['role']);
+    final claimRole = _parseClaimRole(token.claims?['role']);
     final requestedRole = _parseRequestedRole(data['requestedRole']);
+    var effectiveRole = claimRole;
 
     SpecialistApplicationStatus? applicationStatus;
-    if (requestedRole == UserRole.specialist) {
-      if (role == UserRole.specialist) {
+    if (claimRole != UserRole.admin &&
+        (requestedRole == UserRole.specialist ||
+            claimRole == UserRole.specialist)) {
+      if (claimRole == UserRole.specialist) {
         applicationStatus = SpecialistApplicationStatus.approved;
-      } else {
-        try {
-          final appDoc = await firestore!
-              .collection('specialist_applications')
-              .doc(user.uid)
-              .get(const GetOptions(source: Source.server));
-          final rawStatus = appDoc.data()?['status'] as String?;
-          if (rawStatus != null) {
-            applicationStatus = SpecialistApplicationStatus.values.firstWhere(
-              (s) => s.name == rawStatus,
-              orElse: () => SpecialistApplicationStatus.incomplete,
-            );
-          } else {
-            applicationStatus = SpecialistApplicationStatus.incomplete;
+      }
+      try {
+        final appDoc = await firestore!
+            .collection('specialist_applications')
+            .doc(user.uid)
+            .get(const GetOptions(source: Source.server));
+        final rawStatus = appDoc.data()?['status'] as String?;
+        if (rawStatus != null) {
+          applicationStatus = SpecialistApplicationStatus.values.firstWhere(
+            (s) => s.name == rawStatus,
+            orElse: () => SpecialistApplicationStatus.incomplete,
+          );
+          if (applicationStatus == SpecialistApplicationStatus.approved) {
+            // Server-enforced Firestore rules guarantee only a verified admin
+            // can write status == 'approved' on specialist_applications/{uid}.
+            effectiveRole = UserRole.specialist;
+          } else if (applicationStatus ==
+              SpecialistApplicationStatus.rejected) {
+            effectiveRole = UserRole.child;
           }
-        } catch (_) {
-          // Best-effort status lookup; claim-based authorization stays isolated.
+        } else if (claimRole != UserRole.specialist) {
+          applicationStatus = SpecialistApplicationStatus.incomplete;
         }
+      } catch (_) {
+        // Best-effort status lookup; claim-based authorization stays isolated.
       }
     }
 
@@ -115,7 +125,7 @@ class FirebaseAuthRepo implements AuthRepo {
       email: user.email ?? '',
       name: data['name'] as String,
       organization: data['organization'] as String?,
-      role: role,
+      role: effectiveRole,
       requestedRole: requestedRole,
       applicationStatus: applicationStatus,
       createdAt: (data['createdAt'] as Timestamp).toDate(),

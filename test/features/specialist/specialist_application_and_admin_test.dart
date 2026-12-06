@@ -1,7 +1,11 @@
+// ignore_for_file: subtype_of_sealed_class
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:liqaa_app/features/authentication/data/models/specialist_application.dart';
 import 'package:liqaa_app/features/authentication/data/models/user_model.dart';
 import 'package:liqaa_app/features/authentication/data/repos/auth_repo.dart';
@@ -9,6 +13,18 @@ import 'package:liqaa_app/features/authentication/presentation/cubits/auth_cubit
 import 'package:liqaa_app/features/specialist/data/repos/specialist_admin_repository.dart';
 import 'package:liqaa_app/features/specialist/presentation/views/admin_specialist_review_view.dart';
 import 'package:liqaa_app/features/specialist/presentation/views/specialist_application_view.dart';
+
+class _MockFirestore extends Mock implements FirebaseFirestore {}
+
+class _MockCollection extends Mock
+    implements CollectionReference<Map<String, dynamic>> {}
+
+class _MockDocRef extends Mock
+    implements DocumentReference<Map<String, dynamic>> {}
+
+class _MockFirebaseAuth extends Mock implements FirebaseAuth {}
+
+class _MockUser extends Mock implements User {}
 
 class _FakeCallableClient implements SpecialistCallableClient {
   final List<(String, Map<String, dynamic>)> calls = [];
@@ -204,6 +220,73 @@ void main() {
       expect(client.calls.single.$1, 'reviewSpecialistApplication');
       expect(client.calls.single.$2['targetUid'], 'u-101');
       expect(client.calls.single.$2['decision'], 'approve');
+    },
+  );
+
+  test(
+    'SpecialistAdminRepository reviews applications directly in Firestore on Spark',
+    () async {
+      final db = _MockFirestore();
+      final col = _MockCollection();
+      final docRef = _MockDocRef();
+      final auth = _MockFirebaseAuth();
+      final adminUser = _MockUser();
+      final client = _FakeCallableClient();
+
+      when(() => auth.currentUser).thenReturn(adminUser);
+      when(() => adminUser.uid).thenReturn('admin-uid-1');
+      when(() => db.collection('specialist_applications')).thenReturn(col);
+      when(() => col.doc('u-202')).thenReturn(docRef);
+      when(() => docRef.update(any())).thenAnswer((_) async {});
+
+      final repo = SpecialistAdminRepository(
+        firestore: db,
+        callableClient: client,
+        auth: auth,
+      );
+
+      final approveRes = await repo.reviewApplication(
+        targetUid: 'u-202',
+        decision: 'approve',
+      );
+      expect(approveRes['ok'], true);
+      expect(approveRes['status'], 'approved');
+      expect(client.calls, isEmpty);
+
+      final approvePayload =
+          verify(() => docRef.update(captureAny())).captured.single
+              as Map<String, dynamic>;
+      expect(approvePayload['status'], 'approved');
+      expect(approvePayload['rejection_reason'], isNull);
+      expect(approvePayload['reviewed_by'], 'admin-uid-1');
+      expect(approvePayload['reviewed_at'], isA<FieldValue>());
+      expect(approvePayload['updated_at'], isA<FieldValue>());
+
+      await expectLater(
+        () => repo.reviewApplication(
+          targetUid: 'u-202',
+          decision: 'reject',
+          reason: 'لا',
+        ),
+        throwsA(isA<SpecialistAdminException>()),
+      );
+
+      final rejectRes = await repo.reviewApplication(
+        targetUid: 'u-202',
+        decision: 'reject',
+        reason: 'يرجى استكمال رقم الترخيص المهني',
+      );
+      expect(rejectRes['status'], 'rejected');
+
+      final rejectPayload =
+          verify(() => docRef.update(captureAny())).captured.single
+              as Map<String, dynamic>;
+      expect(rejectPayload['status'], 'rejected');
+      expect(
+        rejectPayload['rejection_reason'],
+        'يرجى استكمال رقم الترخيص المهني',
+      );
+      expect(rejectPayload['reviewed_by'], 'admin-uid-1');
     },
   );
 }

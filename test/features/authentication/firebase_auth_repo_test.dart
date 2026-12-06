@@ -93,6 +93,38 @@ void main() {
     expect((await repo.refreshSession()).data!.role, UserRole.admin);
   });
   test(
+    'server-approved specialist_applications doc grants specialist role on Spark',
+    () async {
+      final apps = Profiles();
+      final appDoc = Profile();
+      final appSnap = Snapshot();
+      when(() => store.collection('specialist_applications')).thenReturn(apps);
+      when(() => apps.doc('alice')).thenReturn(appDoc);
+      when(
+        () => appDoc.get(const GetOptions(source: Source.server)),
+      ).thenAnswer((_) async => appSnap);
+
+      // Pending application stays child (unapproved).
+      when(() => appSnap.data()).thenReturn({'status': 'pending'});
+      final pending = await repo.getCurrentUser();
+      expect(pending!.role, UserRole.child);
+      expect(pending.applicationStatus, SpecialistApplicationStatus.pending);
+
+      // Admin-approved application promotes to specialist via server read.
+      when(() => appSnap.data()).thenReturn({'status': 'approved'});
+      final approved = (await repo.refreshSession()).data!;
+      expect(approved.role, UserRole.specialist);
+      expect(approved.applicationStatus, SpecialistApplicationStatus.approved);
+
+      // Admin rejection immediately revokes specialist access even with stale claim.
+      when(() => token.claims).thenReturn({'role': 'specialist'});
+      when(() => appSnap.data()).thenReturn({'status': 'rejected'});
+      final rejected = (await repo.refreshSession()).data!;
+      expect(rejected.role, UserRole.child);
+      expect(rejected.applicationStatus, SpecialistApplicationStatus.rejected);
+    },
+  );
+  test(
     'registration stores requested role without writing authorization or tokens',
     () async {
       final credential = Credential();

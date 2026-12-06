@@ -135,6 +135,10 @@ class _AdminSpecialistReviewViewState extends State<AdminSpecialistReviewView> {
         reason: reason,
       );
       await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم إرجاع طلب ${app.name} مع حفظ سبب التعديل.')),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = '$e');

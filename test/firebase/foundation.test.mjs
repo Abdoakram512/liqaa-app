@@ -410,6 +410,44 @@ test('specialist applications enforce create/resubmit rules, self-approval denia
     status: 'incomplete',
     updated_at: serverTimestamp(),
   }));
+
+  // Spark-native admin review: admin can approve/reject directly via Firestore,
+  // cannot tamper with applicant profile fields, and approval grants clinical access without custom claim.
+  const sparkSpec = env.authenticatedContext('sparkSpec', {}).firestore();
+  const sparkAppRef = doc(sparkSpec, 'specialist_applications/sparkSpec');
+  await assertSucceeds(setDoc(sparkAppRef, sampleApplication('sparkSpec', 'pending')));
+  await assertFails(getDocs(collection(sparkSpec, 'specialists/sparkSpec/cases')));
+
+  // Admin cannot tamper with applicant name while reviewing
+  await assertFails(updateDoc(doc(admin, 'specialist_applications/sparkSpec'), {
+    name: 'Tampered Name',
+    status: 'approved',
+    rejection_reason: null,
+    reviewed_by: 'adminUser',
+    reviewed_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  }));
+
+  // Admin approves cleanly -> sparkSpec can now manage clinical cases without custom claim
+  await assertSucceeds(updateDoc(doc(admin, 'specialist_applications/sparkSpec'), {
+    status: 'approved',
+    rejection_reason: null,
+    reviewed_by: 'adminUser',
+    reviewed_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(sparkSpec, 'specialists/sparkSpec/cases/case_spark_1'),
+    sampleCase('sparkSpec', 'case_spark_1')));
+
+  // Admin rejects with reason -> clinical access is revoked immediately
+  await assertSucceeds(updateDoc(doc(admin, 'specialist_applications/sparkSpec'), {
+    status: 'rejected',
+    rejection_reason: 'بيانات الترخيص تحتاج تحديث',
+    reviewed_by: 'adminUser',
+    reviewed_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  }));
+  await assertFails(getDocs(collection(sparkSpec, 'specialists/sparkSpec/cases')));
 });
 
 test('assessment checkpoints and manual chronological age fields validate in Firestore', async () => {
