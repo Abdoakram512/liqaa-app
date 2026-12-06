@@ -611,7 +611,7 @@
       "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/ph_h.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 430,
+      "duration_ms": 720,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
@@ -681,7 +681,7 @@
       "model": "eleven_v4",
       "file_path": "assets/pronunciation/prompts/ph_l.wav",
       "format": "audio/wav (24kHz mono PCM16, -16 LUFS)",
-      "duration_ms": 450,
+      "duration_ms": 510,
       "validation_status": "bundled_verified_v4_specialist_reviewable"
     },
     {
