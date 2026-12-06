@@ -2173,11 +2173,16 @@ class _AiEvaluationStatusCard extends StatelessWidget {
 
     final String headerText = overridden
         ? 'تم التعديل بواسطة الأخصائي'
-        : 'تقييم الذكاء الاصطناعي';
+        : 'اقتراح الذكاء الاصطناعي';
 
+    final String? aiScoreLabel = aiScore == 1
+        ? 'صحيح (1)'
+        : (aiScore == 0 ? 'خطأ (0)' : null);
     final String? scoreBadge = response.isTechnicalRetry
         ? 'إعادة تقنية'
-        : (aiScore == 1 ? 'صحيح (1)' : (aiScore == 0 ? 'خطأ (0)' : null));
+        : (overridden && aiScoreLabel != null
+              ? 'كان الاقتراح: $aiScoreLabel'
+              : aiScoreLabel);
 
     final String? confText = response.aiConfidence != null
         ? '${(response.aiConfidence! * 100).round()}%'
@@ -2240,7 +2245,7 @@ class _AiEvaluationStatusCard extends StatelessWidget {
                 ),
               if (confText != null)
                 Text(
-                  'دقة $confText',
+                  'ثقة $confText',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: AppColors.textSecondary,
                     fontSize: 10,
@@ -2256,6 +2261,17 @@ class _AiEvaluationStatusCard extends StatelessWidget {
               style: AppTextStyles.labelSmall.copyWith(
                 color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (!overridden && aiScoreLabel != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              'الدرجة اقتراح من الذكاء الاصطناعي؛ راجعها واعتمدها أو عدّلها من أزرار التقييم.',
+              style: AppTextStyles.labelSmall.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],

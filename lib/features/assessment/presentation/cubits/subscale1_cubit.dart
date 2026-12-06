@@ -455,6 +455,18 @@ class Subscale1Cubit extends Cubit<Subscale1State> {
           prev?.selectedChoice,
         );
         if (isClosed) return;
+        // A failed take carries no evidence: it must not erase a score the
+        // specialist (or an earlier valid take) already confirmed.
+        if (aiResult.isTechnicalRetry && prev?.examinerScore != null) {
+          emit(
+            state.copyWith(
+              isObservingAudio: false,
+              statusBannerMessage:
+                  '${aiResult.rationaleAr} (بقيت الدرجة المسجلة سابقًا كما هي.)',
+            ),
+          );
+          return;
+        }
         final updated = SubscaleItemResponse(
           itemId: item.itemId,
           dimensionId: item.dimension.id,

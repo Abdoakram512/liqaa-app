@@ -120,7 +120,6 @@ class PronunciationRepository {
   Future<void> initializeForSpeechAnalysis() async {
     if (_speechAnalysisReady) return;
 
-    await modelManager.initialize();
     await vadEngine.initialize();
     await denoiserEngine.initialize();
 
@@ -208,6 +207,9 @@ class PronunciationRepository {
   /// Full initialization (all engines including Whisper Tiny ASR) for AI Lab diagnostics.
   Future<void> initialize() async {
     if (_isInitialized) return;
+    // The model inventory extracts every bundled model (Whisper included) to
+    // disk, so only the AI Lab builds it; speech analysis does not need it.
+    await modelManager.initialize();
     await initializeForSpeechAnalysis();
     await initializeForStt();
     _isInitialized = true;

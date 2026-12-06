@@ -14,6 +14,10 @@ class SpecialistCubit extends Cubit<SpecialistState> {
   int _idCounter = 0;
   final Set<String> _inFlightAssessmentSaves = <String>{};
 
+  /// Newest checkpoint that arrived while an earlier save of the same
+  /// assessment was still in flight; it is written as soon as that save ends.
+  final Map<String, AssessmentRecord> _queuedAssessmentSaves = {};
+
   SpecialistCubit(
     this._repository, {
     this.legacyLocalCasesCount = 0,
@@ -401,12 +405,22 @@ class SpecialistCubit extends Cubit<SpecialistState> {
 
     if (!syncRemote) return retainedState;
     if (_inFlightAssessmentSaves.contains(stamped.id)) {
+      _queuedAssessmentSaves[stamped.id] = stamped;
       return retainedState;
     }
     _inFlightAssessmentSaves.add(stamped.id);
     try {
-      await _repository.saveAssessment(stamped);
-      await _localDraftStore?.clearAssessmentDraft(stamped.id);
+      var pending = stamped;
+      while (true) {
+        await _repository.saveAssessment(pending);
+        var next = _queuedAssessmentSaves.remove(stamped.id);
+        if (next == null) {
+          await _localDraftStore?.clearAssessmentDraft(stamped.id);
+          next = _queuedAssessmentSaves.remove(stamped.id);
+          if (next == null) break;
+        }
+        pending = next;
+      }
       final doneState = isCloudSynced
           ? AssessmentSyncState.cloudConfirmed
           : AssessmentSyncState.localOnly;
@@ -435,6 +449,7 @@ class SpecialistCubit extends Cubit<SpecialistState> {
       return AssessmentSyncState.syncFailed;
     } finally {
       _inFlightAssessmentSaves.remove(stamped.id);
+      _queuedAssessmentSaves.remove(stamped.id);
     }
   }
 

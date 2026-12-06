@@ -190,7 +190,7 @@ void main() {
                   evaluatedScore: 0,
                   isTechnicalRetry: false,
                   confidence: 0.78,
-                  summaryAr: 'تقييم الذكاء الاصطناعي: خطأ (0)',
+                  summaryAr: 'اقتراح الذكاء الاصطناعي: خطأ (0)',
                   rationaleAr: 'لم يتطابق النطق مع الهدف',
                 ),
           );
@@ -222,6 +222,43 @@ void main() {
           );
         },
       );
+
+      test('a failed take keeps the score the specialist confirmed', () async {
+        var take = 0;
+        final cubit = Subscale1Cubit(
+          initialAssessment: makeAssessment(),
+          recordingStarter: (_) async {},
+          aiRecordingEvaluator: (item, currentChoice) async => take++ == 0
+              ? const Subscale1AiEvaluationResult(
+                  evaluatedScore: 0,
+                  isTechnicalRetry: false,
+                  confidence: 0.7,
+                  summaryAr: 'خطأ (0)',
+                  rationaleAr: 'لم يتطابق النطق',
+                )
+              : const Subscale1AiEvaluationResult(
+                  evaluatedScore: null,
+                  isTechnicalRetry: true,
+                  confidence: 0.0,
+                  summaryAr: 'لم يُكتشف صوت',
+                  rationaleAr: 'لم يُكتشف صوت كلام واضح',
+                ),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.jumpToScoredItem(0);
+        await cubit.startInteractiveRecording();
+        await cubit.stopInteractiveRecordingAndAnalyze();
+        await cubit.setExaminerScore(1);
+
+        await cubit.startInteractiveRecording();
+        await cubit.stopInteractiveRecordingAndAnalyze();
+        final kept = cubit.state.responseFor('s1_d1_01')!;
+        expect(kept.examinerScore, 1);
+        expect(kept.specialistOverridden, isTrue);
+        expect(kept.isTechnicalRetry, isFalse);
+        expect(cubit.state.statusBannerMessage, contains('بقيت الدرجة'));
+      });
 
       test(
         'Stage B selection auto-scores via AI rules and remains overridable by Specialist',

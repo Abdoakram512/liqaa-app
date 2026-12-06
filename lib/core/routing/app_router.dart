@@ -1,5 +1,6 @@
 import '../../features/authentication/data/repos/firebase_auth_repo.dart';
 import 'auth_route_guard.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -541,101 +542,104 @@ abstract final class AppRouter {
         builder: (context, state) => const RiveDiagnosticView(),
       ),
 
-      // AI Lab Hub & Developer Screens
-      GoRoute(
-        path: AppRoutes.aiLab,
-        name: 'aiLab',
-        builder: (context, state) => BlocProvider.value(
-          value: sl<AiLabCubit>(),
-          child: const AiLabHubView(),
+      // AI Lab Hub & Developer Screens (debug builds only; release ships
+      // just the models used by the child activities and Subscale 1).
+      if (kDebugMode)
+        GoRoute(
+          path: AppRoutes.aiLab,
+          name: 'aiLab',
+          builder: (context, state) => BlocProvider.value(
+            value: sl<AiLabCubit>(),
+            child: const AiLabHubView(),
+          ),
+          routes: [
+            GoRoute(
+              path: 'models',
+              name: 'aiLabModels',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const ModelManagerView(),
+              ),
+            ),
+            GoRoute(
+              path: 'vad',
+              name: 'aiLabVad',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const MicVadView(),
+              ),
+            ),
+            GoRoute(
+              path: 'noise',
+              name: 'aiLabNoise',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const NoiseReductionView(),
+              ),
+            ),
+            GoRoute(
+              path: 'phonemes',
+              name: 'aiLabPhonemes',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const PhonemeRecognitionView(),
+              ),
+            ),
+            GoRoute(
+              path: 'stt',
+              name: 'aiLabStt',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const SpeechToTextView(),
+              ),
+            ),
+            GoRoute(
+              path: 'compare',
+              name: 'aiLabCompare',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const ModelComparisonView(),
+              ),
+            ),
+            GoRoute(
+              path: 'pipeline',
+              name: 'aiLabPipeline',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const FullPipelineView(),
+              ),
+            ),
+            GoRoute(
+              path: 'benchmark',
+              name: 'aiLabBenchmark',
+              builder: (context, state) => const ClinicalBenchmarkView(),
+            ),
+            GoRoute(
+              path: 'blind',
+              name: 'aiLabBlind',
+              builder: (context, state) => BlocProvider.value(
+                value: sl<AiLabCubit>(),
+                child: const BlindPhonemeRecognitionView(),
+              ),
+            ),
+            GoRoute(
+              path: 'negative',
+              name: 'aiLabNegative',
+              builder: (context, state) =>
+                  const DiagnosticNegativeTestingView(),
+            ),
+            GoRoute(
+              path: 'suite',
+              name: 'aiLabSuite',
+              builder: (context, state) => const AiBenchmarkLabView(),
+            ),
+            GoRoute(
+              path: 'governance',
+              name: 'aiLabGovernance',
+              builder: (context, state) => const Phase0GovernanceView(),
+            ),
+          ],
         ),
-        routes: [
-          GoRoute(
-            path: 'models',
-            name: 'aiLabModels',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const ModelManagerView(),
-            ),
-          ),
-          GoRoute(
-            path: 'vad',
-            name: 'aiLabVad',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const MicVadView(),
-            ),
-          ),
-          GoRoute(
-            path: 'noise',
-            name: 'aiLabNoise',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const NoiseReductionView(),
-            ),
-          ),
-          GoRoute(
-            path: 'phonemes',
-            name: 'aiLabPhonemes',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const PhonemeRecognitionView(),
-            ),
-          ),
-          GoRoute(
-            path: 'stt',
-            name: 'aiLabStt',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const SpeechToTextView(),
-            ),
-          ),
-          GoRoute(
-            path: 'compare',
-            name: 'aiLabCompare',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const ModelComparisonView(),
-            ),
-          ),
-          GoRoute(
-            path: 'pipeline',
-            name: 'aiLabPipeline',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const FullPipelineView(),
-            ),
-          ),
-          GoRoute(
-            path: 'benchmark',
-            name: 'aiLabBenchmark',
-            builder: (context, state) => const ClinicalBenchmarkView(),
-          ),
-          GoRoute(
-            path: 'blind',
-            name: 'aiLabBlind',
-            builder: (context, state) => BlocProvider.value(
-              value: sl<AiLabCubit>(),
-              child: const BlindPhonemeRecognitionView(),
-            ),
-          ),
-          GoRoute(
-            path: 'negative',
-            name: 'aiLabNegative',
-            builder: (context, state) => const DiagnosticNegativeTestingView(),
-          ),
-          GoRoute(
-            path: 'suite',
-            name: 'aiLabSuite',
-            builder: (context, state) => const AiBenchmarkLabView(),
-          ),
-          GoRoute(
-            path: 'governance',
-            name: 'aiLabGovernance',
-            builder: (context, state) => const Phase0GovernanceView(),
-          ),
-        ],
-      ),
     ],
   );
 }

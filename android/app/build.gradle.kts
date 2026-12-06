@@ -61,6 +61,13 @@ tasks.configureEach {
                         outDir.resolve("packages/sherpa_onnx_web"),
                         outDir.resolve("flutter_assets/packages/sherpa_onnx_web"),
                     ).filter { it.exists() }.forEach { it.deleteRecursively() }
+                    // The AI Lab (Whisper STT, benchmark clips) is debug-only.
+                    if (name.contains("Release") || name.contains("Profile")) {
+                        listOf("assets/ai_models/whisper_tiny", "assets/audio_samples")
+                            .flatMap { listOf(outDir.resolve(it), outDir.resolve("flutter_assets/$it")) }
+                            .filter { it.exists() }
+                            .forEach { it.deleteRecursively() }
+                    }
                 }
             }
         }

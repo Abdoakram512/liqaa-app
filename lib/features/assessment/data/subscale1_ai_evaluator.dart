@@ -182,9 +182,9 @@ abstract final class Subscale1AiEvaluator {
     'ت': {'t'},
     'م': {'m'},
     'ب': {'b'},
-    'هـ': {'h'},
-    'ه': {'h'},
-    'ح': {'h'},
+    'هـ': {'h', 'x'},
+    'ه': {'h', 'x'},
+    'ح': {'h', 'x'},
     'ش': {'sh'},
     'ر': {'r'},
     'ل': {'l'},
@@ -328,8 +328,8 @@ abstract final class Subscale1AiEvaluator {
         isTechnicalRetry: false,
         confidence: 1.0,
         summaryAr: isCorrect
-            ? 'تقييم تلقائي: صحيح (1) — الزوج المختار يحقق قاعدة البند.'
-            : 'تقييم تلقائي: خطأ (0) — الزوج المختار لا يحقق قاعدة البند.',
+            ? 'اقتراح تلقائي: صحيح (1) — الزوج المختار يحقق قاعدة البند.'
+            : 'اقتراح تلقائي: خطأ (0) — الزوج المختار لا يحقق قاعدة البند.',
         rationaleAr: isCorrect
             ? 'تحقق الذكاء الاصطناعي من مطابقة الزوج المختار للقاعدة الصوتية (يمكن للأخصائي التعديل في أي وقت).'
             : 'الزوج المختار لا يطابق الشرط الصوتي المطلوب في البند (يمكن للأخصائي التعديل إذا نطق الطفل مسمىً مختلفاً).',
@@ -352,8 +352,8 @@ abstract final class Subscale1AiEvaluator {
         isTechnicalRetry: false,
         confidence: 1.0,
         summaryAr: isCorrect
-            ? 'تقييم تلقائي: صحيح (1) — اختيار مطابق للصوت ${item.targetPhonemeDisplay ?? ''}.'
-            : 'تقييم تلقائي: خطأ (0) — البطاقة المختارة غير مطابقة للصوت ${item.targetPhonemeDisplay ?? ''}.',
+            ? 'اقتراح تلقائي: صحيح (1) — اختيار مطابق للصوت ${item.targetPhonemeDisplay ?? ''}.'
+            : 'اقتراح تلقائي: خطأ (0) — البطاقة المختارة غير مطابقة للصوت ${item.targetPhonemeDisplay ?? ''}.',
         rationaleAr: isCorrect
             ? 'طابق اختيار الطفل البطاقة المرجعية للصوت المستهدف.'
             : 'لم يطابق الاختيار البطاقة المرجعية (${item.referenceTargetLabel ?? ''})؛ يمكن للأخصائي المراجعة والتعديل.',
@@ -371,8 +371,8 @@ abstract final class Subscale1AiEvaluator {
         isTechnicalRetry: false,
         confidence: 1.0,
         summaryAr: isCorrect
-            ? 'تقييم تلقائي: صحيح (1) — تمييز الصوت داخل الكلمة.'
-            : 'تقييم تلقائي: خطأ (0) — عدم تمييز الصوت داخل الكلمة.',
+            ? 'اقتراح تلقائي: صحيح (1) — تمييز الصوت داخل الكلمة.'
+            : 'اقتراح تلقائي: خطأ (0) — عدم تمييز الصوت داخل الكلمة.',
         rationaleAr: isCorrect
             ? 'تم التحقق من استجابة الطفل بوجود الصوت (/خ/ في باخرة أو /ف/ في سفينة).'
             : 'سُجّلت الاستجابة كغير دالة؛ يمكن للأخصائي التعديل.',
@@ -401,8 +401,8 @@ abstract final class Subscale1AiEvaluator {
               ? 'تدريب — نطق مطابق لكلمة «$targetLabel» ($pct% • IPA: $recognizedIpa)'
               : 'تدريب — نطق غير مطابق تمامًا لكلمة «$targetLabel» ($pct% • IPA: $recognizedIpa)')
         : (passed
-              ? 'تقييم الذكاء الاصطناعي: صحيح (1) — تطابق «$targetLabel» بنسبة $pct% (IPA: $recognizedIpa)'
-              : 'تقييم الذكاء الاصطناعي: خطأ (0) — نسبة التطابق مع «$targetLabel» $pct% فقط (IPA: $recognizedIpa)');
+              ? 'اقتراح الذكاء الاصطناعي: صحيح (1) — تطابق «$targetLabel» بنسبة $pct% (IPA: $recognizedIpa)'
+              : 'اقتراح الذكاء الاصطناعي: خطأ (0) — نسبة التطابق مع «$targetLabel» $pct% فقط (IPA: $recognizedIpa)');
 
     final String rationale = passed
         ? 'تطابقت الأصوات الساكنة المرصودة مع الكلمة الهدف «$targetLabel» بنسبة $pct%.'
@@ -430,10 +430,18 @@ abstract final class Subscale1AiEvaluator {
     final allowedIpa = _targetPhonemeIpaClasses[targetRaw] ?? const <String>{};
 
     final bool containsTarget = observedClasses.any(allowedIpa.contains);
-    // In Figure-Ground isolation, the child isolates the target sound (1–2 consonant
-    // tokens max) rather than just repeating the entire unisolated multi-consonant word.
+    // Isolation means the target sound (figure) is produced without the rest
+    // of the word (ground): no other consonant of the word may be heard.
+    final groundConsonants = <String>{
+      for (final variant in _wordTargetConsonants[item.itemId] ?? const [])
+        ...variant,
+    }..removeWhere((c) => allowedIpa.any((a) => _consonantMatch(a, c)));
     final bool isFocusedIsolation =
-        containsTarget && observedClasses.length <= 2;
+        containsTarget &&
+        observedClasses.length <= 2 &&
+        !observedClasses.any(
+          (o) => groundConsonants.any((g) => _consonantMatch(o, g)),
+        );
     final bool passed = isFocusedIsolation;
     final int? score = item.isTraining ? null : (passed ? 1 : 0);
 
@@ -441,17 +449,17 @@ abstract final class Subscale1AiEvaluator {
     final String rationale;
     if (passed) {
       summary =
-          'تقييم الذكاء الاصطناعي: صحيح (1) — عزل صوت ${item.targetPhonemeDisplay} بنجاح (IPA: $recognizedIpa)';
+          'اقتراح الذكاء الاصطناعي: صحيح (1) — عزل صوت ${item.targetPhonemeDisplay} بنجاح (IPA: $recognizedIpa)';
       rationale =
           'رصد النموذج الصوتي عزل الصوت المستهدف ${item.targetPhonemeDisplay} بوضوح.';
     } else if (containsTarget) {
       summary =
-          'تقييم الذكاء الاصطناعي: خطأ (0) — نُطقت الكلمة كاملة دون عزل الصوت ${item.targetPhonemeDisplay} (IPA: $recognizedIpa)';
+          'اقتراح الذكاء الاصطناعي: خطأ (0) — نُطقت الكلمة كاملة دون عزل الصوت ${item.targetPhonemeDisplay} (IPA: $recognizedIpa)';
       rationale =
           'ظهر الصوت ضمن سلسلة أصوات طويلة ولم يُعزل منفردًا؛ يمكن للأخصائي المراجعة والتعديل.';
     } else {
       summary =
-          'تقييم الذكاء الاصطناعي: خطأ (0) — لم يُرصد الصوت ${item.targetPhonemeDisplay} (IPA: $recognizedIpa)';
+          'اقتراح الذكاء الاصطناعي: خطأ (0) — لم يُرصد الصوت ${item.targetPhonemeDisplay} (IPA: $recognizedIpa)';
       rationale =
           'لم يطابق الصوت المرصود ($recognizedIpa) الصوت المستهدف ${item.targetPhonemeDisplay}؛ يمكن للأخصائي التعديل.';
     }
@@ -508,8 +516,8 @@ abstract final class Subscale1AiEvaluator {
       isTechnicalRetry: false,
       confidence: meanConf.clamp(0.0, 1.0),
       summaryAr: passed
-          ? 'تقييم الذكاء الاصطناعي: صحيح (1) — رُصد تأكيد وجود الصوت داخل الكلمة (IPA: $recognizedIpa)'
-          : 'تقييم الذكاء الاصطناعي: خطأ (0) — لم يُرصد الصوت المستهدف أو تأكيد وجوده (IPA: $recognizedIpa)',
+          ? 'اقتراح الذكاء الاصطناعي: صحيح (1) — رُصد تأكيد وجود الصوت داخل الكلمة (IPA: $recognizedIpa)'
+          : 'اقتراح الذكاء الاصطناعي: خطأ (0) — لم يُرصد الصوت المستهدف أو تأكيد وجوده (IPA: $recognizedIpa)',
       rationaleAr: passed
           ? 'تعرّف النموذج على الصوت (/خ/ أو /ف/) أو إجابة التأكيد من الطفل.'
           : 'لم يطابق التسجيل إجابة وجود الصوت داخل الكلمة؛ يمكن للأخصائي التعديل.',
@@ -526,14 +534,22 @@ abstract final class Subscale1AiEvaluator {
   }) {
     String? bestCardId;
     double bestSim = 0.0;
+    double runnerUpSim = 0.0;
     for (final card in item.cardOptions) {
       final variants = _wordTargetConsonants[card.id] ?? const [];
       final sim = _bestVariantSimilarity(observedClasses, variants);
       if (sim > bestSim) {
+        runnerUpSim = bestSim;
         bestSim = sim;
         bestCardId = card.id;
+      } else if (sim > runnerUpSim) {
+        runnerUpSim = sim;
       }
     }
+    // The recognizer often drops a word-final consonant (كوب → «ka»), so a
+    // half match counts when it clearly singles out one of the four cards.
+    final bool identified =
+        bestSim >= 0.60 || (bestSim >= 0.5 && bestSim > runnerUpSim);
 
     final expectedCardId = switch (item.itemId) {
       's1_d3_01' => 'd3_cup',
@@ -543,7 +559,7 @@ abstract final class Subscale1AiEvaluator {
     };
 
     final bool matchedExpected =
-        bestCardId != null && bestCardId == expectedCardId && bestSim >= 0.60;
+        identified && bestCardId != null && bestCardId == expectedCardId;
     final int? score = item.isTraining ? null : (matchedExpected ? 1 : 0);
     final pct = (bestSim * 100).round();
 
@@ -552,13 +568,13 @@ abstract final class Subscale1AiEvaluator {
       isTechnicalRetry: false,
       confidence: (meanConf * 0.4 + bestSim * 0.6).clamp(0.0, 1.0),
       summaryAr: matchedExpected
-          ? 'تقييم الذكاء الاصطناعي: صحيح (1) — نُطقت الصورة المطابقة (${item.referenceTargetLabel ?? ''}) بنسبة $pct%'
-          : 'تقييم الذكاء الاصطناعي: خطأ (0) — لم تطابق الكلمة المنطوقة الهدف (${item.referenceTargetLabel ?? ''}) (IPA: $recognizedIpa)',
+          ? 'اقتراح الذكاء الاصطناعي: صحيح (1) — نُطقت الصورة المطابقة (${item.referenceTargetLabel ?? ''}) بنسبة $pct%'
+          : 'اقتراح الذكاء الاصطناعي: خطأ (0) — لم تطابق الكلمة المنطوقة الهدف (${item.referenceTargetLabel ?? ''}) (IPA: $recognizedIpa)',
       rationaleAr: matchedExpected
           ? 'طابقت استجابة الطفل الصوتية البطاقة المرجعية للصوت ${item.targetPhonemeDisplay ?? ''}.'
           : 'لم يتطابق النطق مع البطاقة المستهدفة؛ يمكن للأخصائي المراجعة أو التعديل.',
       recognizedIpa: recognizedIpa,
-      matchedChoiceId: bestSim >= 0.60 ? bestCardId : null,
+      matchedChoiceId: identified ? bestCardId : null,
     );
   }
 
@@ -616,13 +632,13 @@ abstract final class Subscale1AiEvaluator {
     }
 
     return Subscale1AiEvaluationResult(
-      evaluatedScore: item.isTraining ? null : 0,
-      isTechnicalRetry: false,
+      evaluatedScore: null,
+      isTechnicalRetry: true,
       confidence: meanConf.clamp(0.0, 1.0),
       summaryAr:
-          'تقييم الذكاء الاصطناعي: خطأ (0) — لم يُرصد زوج بطاقات واضح مطابق للقاعدة (IPA: $recognizedIpa)',
+          'لم يتعرّف التحليل الصوتي على صورتين من الشبكة (IPA: $recognizedIpa) — إعادة تقنية بدون احتساب صفر.',
       rationaleAr:
-          'يمكن للطفل اختيار الصورتين من الشبكة أو يمكن للأخصائي مراجعة الدرجة وتعديلها.',
+          'يمكن للطفل اختيار الصورتين من الشبكة، أو يقيّم الأخصائي البند يدويًا.',
       recognizedIpa: recognizedIpa,
     );
   }
@@ -646,6 +662,8 @@ abstract final class Subscale1AiEvaluator {
         .replaceAll('̪', '')
         .replaceAll('ʰ', '')
         .replaceAll('ʲ', '')
+        .replaceAll('[', '')
+        .replaceAll('^', '')
         .trim()
         .toLowerCase();
     if (s.isEmpty) return null;
@@ -699,7 +717,13 @@ abstract final class Subscale1AiEvaluator {
   ) {
     if (observed.isEmpty || variants.isEmpty) return 0.0;
     double best = 0.0;
-    for (final v in variants) {
+    for (final raw in variants) {
+      // Observed classes collapse repeats across vowels (باب → [b]); do the
+      // same to the target or a correct «باب» can never match.
+      final v = [
+        for (var i = 0; i < raw.length; i++)
+          if (i == 0 || raw[i] != raw[i - 1]) raw[i],
+      ];
       if (v.isEmpty) continue;
       final dist = _levenshtein(observed, v);
       final maxLen = math.max(observed.length, v.length);
@@ -761,6 +785,9 @@ abstract final class Subscale1AiEvaluator {
     // Pediatric Egyptian Arabic /k/ <-> /q/ and /h/ <-> /x/ proximity
     if ((x == 'k' && y == 'q') || (x == 'q' && y == 'k')) return true;
     if ((x == 'h' && y == 'a') || (x == 'a' && y == 'h')) return true;
-    return false;
+    // wav2vec2-eSpeak confuses voicing and h/x on clear speech (توك → «dɔk»,
+    // ه → «x»); treating them as distinct would mark correct naming wrong.
+    const near = {('t', 'd'), ('k', 'g'), ('s', 'z'), ('h', 'x')};
+    return near.contains((x, y)) || near.contains((y, x));
   }
 }
