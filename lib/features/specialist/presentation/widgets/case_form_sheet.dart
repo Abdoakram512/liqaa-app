@@ -12,30 +12,6 @@ import '../../../../core/widgets/yasser_text_field.dart';
 import '../../data/models/specialist_models.dart';
 import 'chronological_age_fields.dart';
 
-/// Available target Arabic phonemes supported by the Egyptian Arabic training deck.
-const List<String> kSupportedTargetPhonemes = [
-  'ر',
-  'س',
-  'ك',
-  'ق',
-  'ل',
-  'ش',
-  'ج',
-  'ز',
-  'ف',
-  'ت',
-  'د',
-  'ب',
-  'م',
-  'ن',
-  'ط',
-  'ص',
-  'ض',
-  'خ',
-  'ع',
-  'ح',
-];
-
 class CaseFormResult {
   final String childName;
   final int ageYears;
@@ -48,7 +24,7 @@ class CaseFormResult {
   final String clinicalNotes;
   final CaseStatus status;
 
-  // Optional initial evaluation intake record captured at registration
+  // Initial PAPS-2 cover-sheet evaluation intake captured on new case creation
   final bool createInitialAssessment;
   final DateTime? assessmentDate;
   final ChronologicalAge? chronologicalAge;
@@ -68,9 +44,9 @@ class CaseFormResult {
     this.caseType,
     this.caseTypeDetail,
     this.guardianPhone,
-    required this.targetPhonemes,
-    required this.clinicalNotes,
-    required this.status,
+    this.targetPhonemes = const [],
+    this.clinicalNotes = '',
+    this.status = CaseStatus.active,
     this.createInitialAssessment = false,
     this.assessmentDate,
     this.chronologicalAge,
@@ -121,8 +97,6 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _caseTypeDetailController;
-  late final TextEditingController _phoneController;
-  late final TextEditingController _notesController;
   late final TextEditingController _respondentNameController;
   late final TextEditingController _respondentAddressController;
   late final TextEditingController _relDaysController;
@@ -139,9 +113,6 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
   CaseGender? _gender;
   CaseClassification? _caseType;
   late int _preservedAgeYears;
-  late CaseStatus _status;
-  late final Set<String> _selectedPhonemes;
-  bool _createInitialAssessment = true;
   int _activeSection = 0;
   bool _isSaving = false;
   String? _saveError;
@@ -153,12 +124,6 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
     _nameController = TextEditingController(text: existing?.childName ?? '');
     _caseTypeDetailController = TextEditingController(
       text: existing?.caseTypeDetail ?? '',
-    );
-    _phoneController = TextEditingController(
-      text: existing?.guardianPhone ?? '',
-    );
-    _notesController = TextEditingController(
-      text: existing?.clinicalNotes ?? '',
     );
     _respondentNameController = TextEditingController();
     _respondentAddressController = TextEditingController();
@@ -188,19 +153,12 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
     _gender = existing?.gender;
     _caseType = existing?.caseType;
     _preservedAgeYears = existing?.ageYears ?? 0;
-    _status = existing?.status ?? CaseStatus.active;
-    _selectedPhonemes = Set<String>.from(
-      existing?.targetPhonemes ?? const ['ر', 'س'],
-    );
-    _createInitialAssessment = existing == null;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _caseTypeDetailController.dispose();
-    _phoneController.dispose();
-    _notesController.dispose();
     _respondentNameController.dispose();
     _respondentAddressController.dispose();
     _relDaysController.dispose();
@@ -225,7 +183,7 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
   }
 
   bool get _hasDateOrderError {
-    if (widget.existingCase != null || !_createInitialAssessment) return false;
+    if (widget.existingCase != null) return false;
     if (_ageManuallyEdited) return false;
     return _birthDate != null && _computedAge == null;
   }
@@ -282,23 +240,9 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
   Future<void> _submit() async {
     if (_isSaving) return;
     final name = _nameController.text.trim();
-    final phone = _phoneController.text.trim();
     if (name.length < 2 || name.length > 120) {
       if (_activeSection != 0) {
         setState(() => _activeSection = 0);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _formKey.currentState?.validate();
-        });
-        return;
-      }
-      _formKey.currentState?.validate();
-      return;
-    }
-
-    final trainingTabIndex = widget.existingCase == null ? 2 : 1;
-    if (phone.length > 40) {
-      if (_activeSection != trainingTabIndex) {
-        setState(() => _activeSection = trainingTabIndex);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _formKey.currentState?.validate();
         });
@@ -336,21 +280,23 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
         ? null
         : int.tryParse(_relMonthsController.text.trim());
 
+    final existing = widget.existingCase;
+    final trimmedDetail = _caseType == CaseClassification.withDisability
+        ? _caseTypeDetailController.text.trim()
+        : '';
+
     final result = CaseFormResult(
       childName: name,
       ageYears: derivedAgeYears,
       birthDate: _birthDate,
       gender: _gender,
       caseType: _caseType,
-      caseTypeDetail: _caseTypeDetailController.text.trim().isEmpty
-          ? null
-          : _caseTypeDetailController.text.trim(),
-      guardianPhone: phone.isEmpty ? null : phone,
-      targetPhonemes: _selectedPhonemes.toList(),
-      clinicalNotes: _notesController.text.trim(),
-      status: _status,
-      createInitialAssessment:
-          widget.existingCase == null && _createInitialAssessment,
+      caseTypeDetail: trimmedDetail.isEmpty ? null : trimmedDetail,
+      guardianPhone: existing?.guardianPhone,
+      targetPhonemes: existing?.targetPhonemes ?? const [],
+      clinicalNotes: existing?.clinicalNotes ?? '',
+      status: existing?.status ?? CaseStatus.active,
+      createInitialAssessment: existing == null,
       assessmentDate: _assessmentDate,
       chronologicalAge: effectiveAge,
       ageManuallyEdited: _ageManuallyEdited,
@@ -398,7 +344,6 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final isEdit = widget.existingCase != null;
-    final trainingTabIndex = isEdit ? 1 : 2;
     final age = _computedAge;
 
     return Directionality(
@@ -435,30 +380,30 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                     ),
                     SizedBox(height: 14.h),
                     Text(
-                      isEdit ? 'تعديل ملف الحالة' : 'إضافة حالة جديدة',
+                      isEdit ? 'تعديل بيانات الحالة' : 'إضافة حالة جديدة',
                       style: AppTextStyles.headlineMedium,
                     ),
                     SizedBox(height: 4.h),
                     Text(
                       isEdit
-                          ? 'تُحدَّث بيانات الملف الأساسية فقط دون تعديل التقييمات السابقة المحفوظة.'
-                          : 'سجّل بيانات استمارة الحالة. هذه المعلومات سرية ولأغراض البحث العلمي والتقييم التربوي.',
+                          ? 'تُحدَّث بيانات الحالة الأساسية فقط دون تعديل التقييمات السابقة المحفوظة.'
+                          : 'بيانات استمارة المقياس الأولية. هذه المعلومات سرية ولأغراض البحث العلمي والتقييم التربوي.',
                       style: AppTextStyles.bodySmall,
                     ),
                     SizedBox(height: 14.h),
 
-                    // Section selector pills
-                    Wrap(
-                      spacing: 8.w,
-                      runSpacing: 8.h,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('1. بيانات الحالة'),
-                          selected: _activeSection == 0,
-                          selectedColor: AppColors.primarySoft,
-                          onSelected: (_) => setState(() => _activeSection = 0),
-                        ),
-                        if (!isEdit)
+                    if (!isEdit) ...[
+                      Wrap(
+                        spacing: 8.w,
+                        runSpacing: 8.h,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('1. بيانات الحالة'),
+                            selected: _activeSection == 0,
+                            selectedColor: AppColors.primarySoft,
+                            onSelected: (_) =>
+                                setState(() => _activeSection = 0),
+                          ),
                           ChoiceChip(
                             label: const Text('2. القائم بالاستجابة والأخصائي'),
                             selected: _activeSection == 1,
@@ -466,20 +411,10 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                             onSelected: (_) =>
                                 setState(() => _activeSection = 1),
                           ),
-                        ChoiceChip(
-                          label: Text(
-                            isEdit
-                                ? '2. الأصوات والملاحظات'
-                                : '3. التدريب والملاحظات',
-                          ),
-                          selected: _activeSection == trainingTabIndex,
-                          selectedColor: AppColors.primarySoft,
-                          onSelected: (_) =>
-                              setState(() => _activeSection = trainingTabIndex),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 14.h),
+                        ],
+                      ),
+                      SizedBox(height: 14.h),
+                    ],
 
                     if (_saveError != null) ...[
                       Container(
@@ -516,7 +451,7 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                       SizedBox(height: 14.h),
                     ],
 
-                    if (_activeSection == 0)
+                    if (isEdit || _activeSection == 0)
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -594,106 +529,13 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                                 ),
                             ],
                           ),
-                          SizedBox(height: 8.h),
-                          YasserTextField(
-                            controller: _caseTypeDetailController,
-                            label: 'الحقل الإضافي بجانب «ذو إعاقة» (اختياري)',
-                            hint: 'نص حر دون تصنيف إضافي (كما في الاستمارة)',
-                          ),
-                        ],
-                      )
-                    else if (!isEdit && _activeSection == 1)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text(
-                              'تسجيل بيانات التقييم الأولي مع الحفظ',
-                            ),
-                            subtitle: const Text(
-                              'يحفظ سجل تقييم مستقل مع العمر الزمني والقائم بالاستجابة والأخصائي.',
-                            ),
-                            value: _createInitialAssessment,
-                            onChanged: (v) =>
-                                setState(() => _createInitialAssessment = v),
-                          ),
-                          if (_createInitialAssessment) ...[
-                            SizedBox(height: 8.h),
-                            _IntakeDateTile(
-                              label: 'تاريخ التقييم (يوم / شهر / سنة) *',
-                              value: _formatDayMonthYear(_assessmentDate),
-                              onTap: () => _pickDate(isBirth: false),
-                            ),
-                            SizedBox(height: 8.h),
-                            ChronologicalAgeFields(
-                              yearsController: _ageYearsController,
-                              monthsController: _ageMonthsController,
-                              daysController: _ageDaysController,
-                              ageManuallyEdited: _ageManuallyEdited,
-                              birthDate: _birthDate,
-                              computedAge: _computedAge,
-                              hasDateOrderError: _hasDateOrderError,
-                              onManualEdit: () =>
-                                  setState(() => _ageManuallyEdited = true),
-                              onRecalculate: _recalculateAgeFromDates,
-                            ),
-                            SizedBox(height: 12.h),
+                          if (_caseType ==
+                              CaseClassification.withDisability) ...[
+                            SizedBox(height: 10.h),
                             YasserTextField(
-                              controller: _respondentNameController,
-                              label: 'اسم القائم بالاستجابة',
-                              hint: 'الاسم الكامل للقائم بالاستجابة',
-                            ),
-                            SizedBox(height: 12.h),
-                            YasserTextField(
-                              controller: _respondentAddressController,
-                              label: 'عنوانه',
-                              hint: 'عنوان القائم بالاستجابة',
-                            ),
-                            SizedBox(height: 12.h),
-                            Text(
-                              'على علاقة بالحالة منذ (يوم / شهر)',
-                              style: AppTextStyles.labelLarge,
-                            ),
-                            SizedBox(height: 6.h),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: YasserTextField(
-                                    controller: _relDaysController,
-                                    label: 'يوم',
-                                    hint: '0',
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(width: 10.w),
-                                Expanded(
-                                  child: YasserTextField(
-                                    controller: _relMonthsController,
-                                    label: 'شهر',
-                                    hint: '0',
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 12.h),
-                            YasserTextField(
-                              controller: _examinerNameController,
-                              label: 'اسم الأخصائي',
-                              hint: 'اسم الأخصائي (قابل للتعديل)',
-                            ),
-                            SizedBox(height: 12.h),
-                            YasserTextField(
-                              controller: _examinerAddressController,
-                              label: 'عنوان الأخصائي',
-                              hint: 'عنوان أو مقر عمل الأخصائي',
+                              controller: _caseTypeDetailController,
+                              label: 'تحديد بجانب «ذو إعاقة» (اختياري)',
+                              hint: 'اكتب وصف الإعاقة كما في استمارة المقياس',
                             ),
                           ],
                         ],
@@ -702,94 +544,80 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Container(
-                            padding: EdgeInsets.all(10.w),
-                            decoration: ShapeDecoration(
-                              color: AppColors.surfaceVariant,
-                              shape: YasserShapes.squircle(12),
-                            ),
-                            child: Text(
-                              'حقول خاصة بتدريب تطبيق المقياس ولا تُعد جزءاً من بنود استمارة المقياس الأصلية.',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
+                          _IntakeDateTile(
+                            label: 'تاريخ التقييم (يوم / شهر / سنة) *',
+                            value: _formatDayMonthYear(_assessmentDate),
+                            onTap: () => _pickDate(isBirth: false),
+                          ),
+                          SizedBox(height: 8.h),
+                          ChronologicalAgeFields(
+                            yearsController: _ageYearsController,
+                            monthsController: _ageMonthsController,
+                            daysController: _ageDaysController,
+                            ageManuallyEdited: _ageManuallyEdited,
+                            birthDate: _birthDate,
+                            computedAge: _computedAge,
+                            hasDateOrderError: _hasDateOrderError,
+                            onManualEdit: () =>
+                                setState(() => _ageManuallyEdited = true),
+                            onRecalculate: _recalculateAgeFromDates,
                           ),
                           SizedBox(height: 12.h),
                           YasserTextField(
-                            controller: _phoneController,
-                            variant: YasserFieldVariant.phone,
-                            label: 'رقم تواصل ولي الأمر (اختياري)',
-                            hint: '01012345678',
-                            validator: (v) {
-                              final trimmed = v?.trim() ?? '';
-                              if (trimmed.isEmpty) return null;
-                              if (trimmed.length > 40) {
-                                return 'رقم التواصل طويل جداً';
-                              }
-                              return null;
-                            },
+                            controller: _respondentNameController,
+                            label: 'اسم القائم بالاستجابة',
+                            hint: 'الاسم الكامل للقائم بالاستجابة',
                           ),
-                          SizedBox(height: 14.h),
-                          Text(
-                            'حالة المتابعة',
-                            style: AppTextStyles.labelLarge,
-                          ),
-                          SizedBox(height: 6.h),
-                          Wrap(
-                            spacing: 8.w,
-                            children: [
-                              for (final st in CaseStatus.values)
-                                ChoiceChip(
-                                  label: Text(st.arabicLabel),
-                                  selected: _status == st,
-                                  selectedColor: AppColors.primarySoft,
-                                  onSelected: (_) =>
-                                      setState(() => _status = st),
-                                ),
-                            ],
-                          ),
-                          SizedBox(height: 14.h),
-                          Text(
-                            'الأصوات المستهدفة للتدريب',
-                            style: AppTextStyles.labelLarge,
-                          ),
-                          SizedBox(height: 6.h),
-                          Wrap(
-                            spacing: 7.w,
-                            runSpacing: 7.h,
-                            children: [
-                              for (final ph in kSupportedTargetPhonemes)
-                                FilterChip(
-                                  label: Text(ph),
-                                  selected: _selectedPhonemes.contains(ph),
-                                  selectedColor: AppColors.secondarySoft,
-                                  checkmarkColor: AppColors.secondaryDark,
-                                  labelStyle: AppTextStyles.titleSmall.copyWith(
-                                    color: _selectedPhonemes.contains(ph)
-                                        ? AppColors.secondaryDark
-                                        : AppColors.textPrimary,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                  onSelected: (val) {
-                                    setState(() {
-                                      if (val) {
-                                        _selectedPhonemes.add(ph);
-                                      } else {
-                                        _selectedPhonemes.remove(ph);
-                                      }
-                                    });
-                                  },
-                                ),
-                            ],
-                          ),
-                          SizedBox(height: 14.h),
+                          SizedBox(height: 12.h),
                           YasserTextField(
-                            controller: _notesController,
-                            variant: YasserFieldVariant.multilineNotes,
-                            label: 'ملاحظات ملف الحالة (اختياري)',
-                            hint:
-                                'ملاحظات حول مخارج الحروف المستهدفة أو خطة التدريب...',
+                            controller: _respondentAddressController,
+                            label: 'عنوانه',
+                            hint: 'عنوان القائم بالاستجابة',
+                          ),
+                          SizedBox(height: 12.h),
+                          Text(
+                            'على علاقة بالحالة منذ (يوم / شهر)',
+                            style: AppTextStyles.labelLarge,
+                          ),
+                          SizedBox(height: 6.h),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: YasserTextField(
+                                  controller: _relDaysController,
+                                  label: 'يوم',
+                                  hint: '0',
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                ),
+                              ),
+                              SizedBox(width: 10.w),
+                              Expanded(
+                                child: YasserTextField(
+                                  controller: _relMonthsController,
+                                  label: 'شهر',
+                                  hint: '0',
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 12.h),
+                          YasserTextField(
+                            controller: _examinerNameController,
+                            label: 'اسم الأخصائي',
+                            hint: 'اسم الأخصائي (قابل للتعديل)',
+                          ),
+                          SizedBox(height: 12.h),
+                          YasserTextField(
+                            controller: _examinerAddressController,
+                            label: 'عنوان الأخصائي',
+                            hint: 'عنوان أو مقر عمل الأخصائي',
                           ),
                         ],
                       ),
@@ -799,11 +627,13 @@ class _CaseFormSheetState extends State<_CaseFormSheet> {
                       children: [
                         Expanded(
                           child: SecondaryButton(
-                            label: _activeSection > 0 ? 'السابق' : 'إلغاء',
+                            label: (!isEdit && _activeSection > 0)
+                                ? 'السابق'
+                                : 'إلغاء',
                             onPressed: _isSaving
                                 ? null
                                 : () {
-                                    if (_activeSection > 0) {
+                                    if (!isEdit && _activeSection > 0) {
                                       setState(() => _activeSection -= 1);
                                     } else {
                                       Navigator.of(context).pop();

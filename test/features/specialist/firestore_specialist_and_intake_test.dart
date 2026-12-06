@@ -454,7 +454,7 @@ void main() {
 
   group('Intake Form Sheet, Dashboard, and Case Detail widgets', () {
     testWidgets(
-      'case_form_sheet preserves inputs across sections, shows clinicalNotes on edit, and shows inline save errors',
+      'case_form_sheet shows only PAPS-2 intake fields, preserves inputs across sections, and shows inline save errors',
       (tester) async {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = const Size(412, 915);
@@ -479,16 +479,7 @@ void main() {
                     onPressed: () {
                       showCaseFormSheet(
                         ctx,
-                        existingCase: SpecialistCase(
-                          id: 'edit_1',
-                          childName: 'أدم كريم',
-                          ageYears: 6,
-                          guardianPhone: '01000000001',
-                          targetPhonemes: const ['ر'],
-                          clinicalNotes: 'ملاحظة سابقة',
-                          createdAt: DateTime(2026, 1, 1),
-                          updatedAt: DateTime(2026, 1, 2),
-                        ),
+                        defaultExaminerName: 'د. سلمى عبد الرحمن',
                         onSubmit: (res) async {
                           if (shouldFail) {
                             throw Exception('network error');
@@ -508,44 +499,74 @@ void main() {
         await tester.tap(find.text('فتح'));
         await tester.pumpAndSettle();
 
-        // Switch to section 2 (Phonemes & Clinical Notes) — must work even in edit mode
-        await tester.tap(find.text('2. الأصوات والملاحظات'));
-        await tester.pumpAndSettle();
-        expect(find.text('ملاحظة سابقة'), findsOneWidget);
+        // Only PAPS-2 booklet sections exist; non-scale training/phone fields are removed.
+        expect(find.text('1. بيانات الحالة'), findsOneWidget);
+        expect(find.text('2. القائم بالاستجابة والأخصائي'), findsOneWidget);
+        expect(find.text('3. التدريب والملاحظات'), findsNothing);
+        expect(find.text('رقم تواصل ولي الأمر (اختياري)'), findsNothing);
+        expect(find.text('الأصوات المستهدفة للتدريب'), findsNothing);
 
+        // Fill Section 1 (Case details)
+        await tester.enterText(
+          find.descendant(
+            of: find.widgetWithText(YasserTextField, 'اسم الحالة *'),
+            matching: find.byType(TextFormField),
+          ),
+          'أدم كريم',
+        );
+        await tester.tap(find.text('ذو إعاقة'));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.descendant(
             of: find.widgetWithText(
               YasserTextField,
-              'ملاحظات ملف الحالة (اختياري)',
+              'تحديد بجانب «ذو إعاقة» (اختياري)',
             ),
             matching: find.byType(TextFormField),
           ),
-          'ملاحظة محدثة في التعديل',
+          'تأخر لغوي',
         );
 
-        // Switch back to section 1 and verify entered data persisted, then back to 2
+        // Switch to Section 2 (Respondent & Specialist) and fill respondent name
+        await tester.tap(find.text('2. القائم بالاستجابة والأخصائي'));
+        await tester.pumpAndSettle();
+        expect(find.text('د. سلمى عبد الرحمن'), findsOneWidget);
+
+        await tester.enterText(
+          find.descendant(
+            of: find.widgetWithText(YasserTextField, 'اسم القائم بالاستجابة'),
+            matching: find.byType(TextFormField),
+          ),
+          'كريم حسن',
+        );
+
+        // Switch back to section 1 and verify entered data persisted
         await tester.tap(find.text('1. بيانات الحالة'));
         await tester.pumpAndSettle();
         expect(find.text('أدم كريم'), findsOneWidget);
 
         // Trigger save failure — modal stays open and shows inline error without losing data
-        await tester.ensureVisible(find.text('حفظ التعديلات'));
-        await tester.tap(find.text('حفظ التعديلات'));
+        await tester.ensureVisible(find.text('إنشاء ملف الحالة'));
+        await tester.tap(find.text('إنشاء ملف الحالة'));
         await tester.pumpAndSettle();
         expect(find.textContaining('تعذّر حفظ بيانات الحالة'), findsOneWidget);
 
         // Retry with success
         shouldFail = false;
-        await tester.ensureVisible(find.text('حفظ التعديلات'));
-        await tester.tap(find.text('حفظ التعديلات'));
+        await tester.ensureVisible(find.text('إنشاء ملف الحالة'));
+        await tester.tap(find.text('إنشاء ملف الحالة'));
         await tester.pumpAndSettle();
-        expect(saved?.clinicalNotes, 'ملاحظة محدثة في التعديل');
+        expect(saved?.childName, 'أدم كريم');
+        expect(saved?.caseType, CaseClassification.withDisability);
+        expect(saved?.caseTypeDetail, 'تأخر لغوي');
+        expect(saved?.respondentName, 'كريم حسن');
+        expect(saved?.examinerName, 'د. سلمى عبد الرحمن');
+        expect(saved?.createInitialAssessment, isTrue);
       },
     );
 
     testWidgets(
-      'Dashboard error state & CaseDetailView display all fields and edit clinicalNotes',
+      'Dashboard error state & CaseDetailView display fields and edit PAPS-2 case info preserving existing notes',
       (tester) async {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = const Size(412, 915);
@@ -576,7 +597,7 @@ void main() {
         expect(find.text('تعذّر تحميل ملفات الحالات'), findsOneWidget);
         expect(find.text('إعادة المحاولة'), findsOneWidget);
 
-        // 2. Detail view fetches remote case when not loaded yet & shows all fields + edits notes
+        // 2. Detail view fetches remote case when not loaded yet & edits PAPS-2 fields cleanly
         final remoteRepo = _FakeRemoteSpecialistRepository(
           initialCases: [
             SpecialistCase(
@@ -616,32 +637,24 @@ void main() {
         expect(find.textContaining('01555667788'), findsOneWidget);
         expect(find.text('ملاحظة تفصيلية للعرض'), findsOneWidget);
 
-        // Edit via top bar button & verify clinicalNotes persists
+        // Edit via top bar button -> updates PAPS-2 fields and preserves existing clinicalNotes
         await tester.tap(find.byTooltip('تعديل البيانات'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('2. الأصوات والملاحظات'));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.descendant(
-            of: find.widgetWithText(
-              YasserTextField,
-              'ملاحظات ملف الحالة (اختياري)',
-            ),
+            of: find.widgetWithText(YasserTextField, 'اسم الحالة *'),
             matching: find.byType(TextFormField),
           ),
-          'تم تعديل الملاحظات الإكلينيكية بنجاح',
+          'سلمى ياسر محمد',
         );
         await tester.ensureVisible(find.text('حفظ التعديلات'));
         await tester.tap(find.text('حفظ التعديلات'));
         await tester.pumpAndSettle();
 
-        expect(
-          find.text('تم تعديل الملاحظات الإكلينيكية بنجاح'),
-          findsOneWidget,
-        );
+        expect(find.text('سلمى ياسر محمد'), findsOneWidget);
         expect(
           detailCubit.state.caseById('c_detail_1')?.clinicalNotes,
-          'تم تعديل الملاحظات الإكلينيكية بنجاح',
+          'ملاحظة تفصيلية للعرض',
         );
       },
     );
